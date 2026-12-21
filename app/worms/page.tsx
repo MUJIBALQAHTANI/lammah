@@ -13,14 +13,24 @@ export default function Worms(){
  const canvas=useRef<HTMLCanvasElement>(null),dialog=useRef<HTMLDialogElement>(null),draw=useRef<ReturnType<typeof renderer>|null>(null)
  const control=useRef<Input>({angle:null,boost:false,stick:[]}),pointer=useRef(-1),token=useRef(''),session=useRef(0),timer=useRef(0),previous=useRef<Worm|null>(null)
  const audio=useRef<AudioContext|null>(null),clips=useRef<Record<string,AudioBuffer>>({}),silent=useRef(false)
+ const assets=useRef(new Map<string,Promise<ArrayBuffer|undefined>>())
+ function warmAudio(){
+ for(const key of ['upnaif','upmoajeb','uprayan','hit','roar','launch','pick']){
+ if(assets.current.has(key))continue
+ const url='/lammah/fx/'+key+(key.startsWith('up')?'.wav':'.mp3')
+ assets.current.set(key,fetch(url,{priority:'low'}).then(r=>r.arrayBuffer()).catch(()=>undefined))
+ }
+ }
  function unlock(){
  if(audio.current){void audio.current.resume();return}
  if(!window.AudioContext)return
  const a=audio.current=new AudioContext()
  void a.resume()
  window.speechSynthesis?.getVoices()
- for(const key of ['upnaif','upmoajeb','uprayan'])fetch('/lammah/fx/'+key+'.wav').then(r=>r.arrayBuffer()).then(data=>a.decodeAudioData(data)).then(b=>clips.current[key]=b).catch(()=>{})
- for(const key of ['pick','hit','roar','launch'])fetch('/lammah/fx/'+key+'.mp3').then(r=>r.arrayBuffer()).then(data=>a.decodeAudioData(data)).then(b=>clips.current[key]=b).catch(()=>{})
+ warmAudio()
+ for(const [key,bytes] of assets.current)bytes.then(data=>{
+ if(data)return a.decodeAudioData(data).then(b=>clips.current[key]=b)
+ }).catch(()=>{})
  }
  const [ping,setPing]=useState(0),[call,show]=useState<{player:Worm,pos:number}>()
  const voice=useRef<AudioBufferSourceNode|null>(null),timeout=useRef(0),speaking=useRef(false)
@@ -61,6 +71,9 @@ export default function Worms(){
  previous.current=null;draw.current?.destroy();draw.current=null;setMode('setup');tell('')
  }
  useEffect(()=>{
+ const forest=new Image()
+ forest.src='/lammah/woods.jpg'
+ warmAudio()
  token.current=crypto.randomUUID();setMode('setup')
  setName(localStorage.wormName||localStorage.viewerName||'')
  pick(Math.max(0,Math.min(15,parseInt(localStorage.lammaAvatar??'4')||0)))
