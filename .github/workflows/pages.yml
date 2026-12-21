@@ -23,7 +23,7 @@ jobs:
           node-version: 24
       - run: npm ci && npm run build
         env:
-          API_URL: https://mujib-lammah.onrender.com
+          API_URL: https://vps-820c153f.vps.ovh.net
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist/lammah

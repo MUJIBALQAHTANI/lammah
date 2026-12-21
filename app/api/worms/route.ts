@@ -1,4 +1,4 @@
-import {env,waitUntil} from '../../../database'
+import {env} from '../../../database'
 import {colors,seed,simulate,spawn,World} from '../../worms/engine'
 const respond=(v:unknown,status=200)=>Response.json(v,{status,headers:{'Cache-Control':'private,no-store'}})
 type Command={angle:number|null,boost:boolean,at:number,seq:number}
@@ -30,7 +30,6 @@ export async function POST(req:Request){
  const [a,c]=await db.batch<{data:string}>([read,db.prepare("SELECT data FROM rooms WHERE id=3"),...(submit?[submit]:[])])
  const old=a.results[0]?.data
  const now=Date.now(),s:World=old?JSON.parse(old):seed(now)
- const age=now-s.at,score=s.worms.find(o=>o.id===id)?.score
  const commands:Record<string,Command>=JSON.parse(c.results[0]?.data||'{}')
  const registered=!!commands[id]
  if(move&&commands[id]&&seq>=commands[id].seq)commands[id]=command
@@ -61,12 +60,6 @@ export async function POST(req:Request){
  else if(!move&&!w.dead)w.seen=now
  const data=JSON.stringify(s)
  const save=old?db.prepare('UPDATE rooms SET data=? WHERE id=2 AND data=?').bind(data,old):db.prepare('INSERT OR IGNORE INTO rooms(id,data) VALUES(2,?)').bind(data)
- // The input is already durable. Return a committed frame while the next tick
- // competes for the world lock. Force synchronous catch-up on stale frames.
- if(move&&registered&&!stale&&old&&b.compact&&age<330&&!w.dead&&score===w.score){
- waitUntil(save.run())
- return snapshot(JSON.parse(old),id,true)
- }
  const batch=[save]
  if(!move||stale||!registered){
  // Rebuild active slots on membership changes without clobbering concurrent input.

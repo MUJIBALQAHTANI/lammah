@@ -15,7 +15,7 @@ export default function Page(){
  const t=performance.now()
  if(op!=='sync')lock(true)
  try{
- const r=await fetch(API+'/api/game',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({op,value,avatar:picture,token:token.current,leader:leader.current,round:data.current?.round,rev:data.current?.rev}),signal:AbortSignal.timeout(6000)})
+ const r=await request(API+'/api/game',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({op,value,avatar:picture,token:token.current,leader:leader.current,round:data.current?.round,rev:data.current?.rev}),signal:AbortSignal.timeout(6000)})
  if(!r.ok)throw Error()
  const a:Game=await r.json()
  if(!a.seats)throw Error()
@@ -39,8 +39,10 @@ export default function Page(){
  let stop=false,timeout=0
  async function poll(){await send();if(!stop)timeout=window.setTimeout(poll,document.hidden?4500:data.current?.end&&data.current.result<0?450:1350)}
  poll()
+ const refresh=()=>void send()
+ window.addEventListener("roundChange",refresh)
  const timer=setInterval(()=>tick(Math.max(0,Math.min(10,Math.ceil((until.current-performance.now())/1000)))),90)
- return()=>{stop=true;clearTimeout(timeout);clearInterval(timer)}
+ return()=>{stop=true;window.removeEventListener("roundChange",refresh);clearTimeout(timeout);clearInterval(timer)}
  },[])
  const full=g?.seats.every(Boolean),live=!!g?.end&&g.result<0,done=!!g&&g.result>=0,me=g&&g.me>=0?g.seats[g.me]:null
  const choosing=!!me&&live&&!me.chosen&&left>0

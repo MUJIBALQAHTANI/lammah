@@ -9,7 +9,7 @@ function channel(update:(list:Person[],id:string)=>void,status:(msg:string|((s:s
  let voice='',stream:MediaStream|null=null,after=0,stop=false,timer=0,busy=false,again=false,requesting=false
  const nick=()=>localStorage.getItem('viewerName')||''
  async function api(op:string,extra={}){
- const r=await fetch(API+'/api/game',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({op,tab,token:localStorage.playerId,leader:sessionStorage.host,voice,after,nick:nick(),mic:!!stream,...extra}),signal:AbortSignal.timeout(8000)})
+ const r=await request(API+'/api/game',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({op,tab,token:localStorage.playerId,leader:sessionStorage.host,voice,after,nick:nick(),mic:!!stream,...extra}),signal:AbortSignal.timeout(8000)})
  if(!r.ok)throw Error()
  return r.json()
  }

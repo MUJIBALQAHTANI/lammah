@@ -20,4 +20,3 @@ function batch(queries:ReturnType<typeof prepare>[]){
  catch(e){db.exec('ROLLBACK');throw e}
 }
 export const env={DB:{prepare,batch}}
-export function waitUntil(_result:unknown){}

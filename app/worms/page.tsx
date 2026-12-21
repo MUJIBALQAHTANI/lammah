@@ -88,7 +88,7 @@ export default function Worms(){
  timeout.current=window.setTimeout(()=>{stopVoice();timeout.current=0;nextCall()},2300)
  }
  timeout.current=0
- function schedule(delay=120){
+ function schedule(delay=95){
  if(ended||session.current!==id)return
  clearTimeout(timer.current)
  timer.current=window.setTimeout(poll,failures?240:delay)
@@ -100,7 +100,7 @@ export default function Worms(){
  pending++
  if(started)schedule()
  try{
- const response=await fetch(API+'/api/worms',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({op:started?'move':'join',token:ticket,compact:true,blue:true,seq:order,name,pic,color,angle:input.angle,boost:input.boost}),signal:AbortSignal.timeout(joining?90000:2600)})
+ const response=await request(API+'/api/worms',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({op:started?'move':'join',token:ticket,compact:true,blue:true,seq:order,name,pic,color,angle:input.angle,boost:input.boost}),signal:AbortSignal.timeout(joining?8000:2600)})
  const s=await response.json() as Frame&{error?:string}
  if(session.current!==id){
  if(joining&&response.ok)leaveBeacon(API+'/api/worms',new Blob([JSON.stringify({token:ticket,op:'leave'})],{type:'application/json'}))
@@ -113,8 +113,8 @@ export default function Worms(){
  }
  applied=order
  const elapsed=performance.now()-t
- latency=latency ? .8*latency+.2*elapsed:elapsed
- setPing(Math.round(latency))
+ if(!joining){latency=latency ? .8*latency+.2*elapsed:elapsed;setPing(Math.round(latency))}
+ else setPing(0)
  if(s.at<=stamp)return
  stamp=s.at
  unpack(s)
@@ -180,7 +180,7 @@ export default function Worms(){
  <small>أفضل نتيجة على جهازك {best}  •  لاعبون حقيقيون فقط  •  الصوت من ElevenLabs</small>
  </div></div>}
  {live&&hero&&<div className="wHud">
- <div className="wStats"><b>⭐ {hero.score}　🎯 {hero.kills}</b><small>المركز {rank.findIndex(p=>p.id===hero.id)+1} من {rank.length} · <bdi dir="ltr">{ping} ms</bdi></small></div>
+ <div className="wStats"><b>⭐ {hero.score}　🎯 {hero.kills}</b><small>المركز {rank.findIndex(p=>p.id===hero.id)+1} من {rank.length} · <bdi dir="ltr">{ping?ping+' ms':'…'}</bdi></small></div>
  {call&&<div className="rankCall" role="status"><Portrait n={call.player.pic}/><span>🎙️ {call.player.name}<br/>{call.pos===1?'👑 في الصدارة':'↑ تقدّم للمركز '+call.pos}</span></div>}
  <div className="wRank">{rank.slice(0,3).map((w,i)=><div key={w.id} style={{color:colors[w.color]}}>{i===0?'👑 ':''}{w.name} · {w.score}</div>)}</div>
  {hero.shield>0&&<b className="safe">🛡️ حماية البداية</b>}
