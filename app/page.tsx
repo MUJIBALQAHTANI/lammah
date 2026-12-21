@@ -80,6 +80,5 @@ export default function Page(){
  {(!full||me)&&!g.admin&&<div ref={buttons} className={'moves'+(choosing?' choose':'')}>{moves.map((m,i)=><button key={m} disabled={!me||!live||me.chosen||busy||!left} onClick={()=>send('play',i)}><span>{icons[i]}</span>{m}</button>)}</div>}
  <p>{full&&!me&&!g.admin?'المقعدان محجوزان. تظهر النتيجة للجميع في نفس الوقت.':'تنكشف الحركات بعد اختيار الاثنين أو انتهاء الوقت. من لا يختار يخسر.'}</p></section>}
  {g&&<Lounge seats={g.seats} viewer={!g.admin&&!me} revision={g.rev}/>}
- <footer>التعليق العربي والمؤثرات من <a href="https://elevenlabs.io/sound-effects" target="_blank" rel="noopener noreferrer">ElevenLabs</a></footer>
  {(offline||msg)&&<aside role="status">{offline?'انقطع الاتصال، نحاول مجددًا…':msg}</aside>}</main>
 }

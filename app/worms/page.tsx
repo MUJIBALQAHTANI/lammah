@@ -205,7 +205,7 @@ export default function Worms(){
  <p>تشتد مطاردة المتصدّر عند ٥٠٠ نقطة، وعند ١٠٠٠ تهاجمه التنانين الثلاثة!</p>
  <p>وجّه بالماوس أو اسحب بإصبعك. اضغط مطوّلًا للتسريع ⚡</p>
  <p>💎 ثلاث وجبات زرقاء تتجدّد على الخريطة، كل وجبة بـ١٥ نقطة والنجمة بـ٥ نقاط. تجنّب الاصطدام برأسك بجسم منافس. رأس برأس يخسر الاثنان.</p>
- <small>أفضل نتيجة على جهازك {best}  •  ٣ تنانين ذكية  •  الصوت من ElevenLabs</small>
+ <small>أفضل نتيجة على جهازك {best}  •  ٣ تنانين ذكية</small>
  </div></div>}
  {live&&hero&&<div className="wHud">
  <div className="wStats"><b>⭐ {hero.score}　🎯 {hero.kills}</b><small>المركز {rank.findIndex(p=>p.id===hero.id)+1} من {rank.length} · <bdi dir="ltr">{ping?ping+' ms':'…'}</bdi></small></div>
