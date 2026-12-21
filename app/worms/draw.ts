@@ -1,0 +1,196 @@
+import {colors,delta,wrap,radius,size,advance,type Worm,type Point,type World} from './engine'
+export type Frame=World&{id:string,age?:number}
+export type Input={angle:number|null,boost:boolean,stick:number[]}
+export function unpack(s:Frame){
+ const point=(v:number):Point=>[v>>11,v&2047]
+ if(typeof s.food[0]==='number')s.food=(s.food as unknown as number[]).map(v=>[v>>14,(v>>3)&2047,v&7])
+ for(const w of s.worms){
+ if(typeof w.path[0]!=='number')continue
+ const raw=w as unknown as {length:number,tail:number,path:number[]}
+ const knots=raw.path.map(point),path:Point[]=[]
+ for(let i=0;i<raw.length;i++){
+ const j=Math.floor(i/3),a=knots[j],b=knots[j+1]??point(raw.tail)
+ const u=(i%3)/Math.max(1,Math.min(3,raw.length-1-j*3))
+ path.push([wrap(a[0]+delta(b[0]-a[0])*u),wrap(a[1]+delta(b[1]-a[1])*u)])
+ }
+ w.path=path
+ }
+ return s
+}
+function bitmap(path:string){const i=new Image();i.src=path;return i}
+export function renderer(canvas:HTMLCanvasElement,input:Input){
+ const c=canvas.getContext('2d')!,forest=bitmap('/lammah/woods.jpg'),faces=bitmap('/lammah/avatars.jpg')
+ let world:Frame|undefined,raf=0,last=0,since=0,focus:Point=[0,0],bonus=0,pop=0
+ const bursts:{x:number,y:number,t:number,color:string}[]=[]
+ const drops=['🍓','🍇','🍋','🥝','🍉','🍒','⭐','💎']
+ const corrections=new Map<string,Point>()
+ const fruit=drops.map((icon,i)=>{
+ const el=document.createElement('canvas');el.width=el.height=112
+ const g=el.getContext('2d')!
+ if(i===7){
+ const aura=g.createRadialGradient(56,56,12,56,56,56)
+ aura.addColorStop(0,'#00dfff');aura.addColorStop(.55,'#066affee');aura.addColorStop(1,'#004aff00')
+ g.fillStyle=aura;g.fillRect(0,0,112,112)
+ }
+ g.font='58px Arial';g.textAlign='center';g.textBaseline='middle';g.shadowBlur=14;g.shadowColor=i===7?'#008cff':i===6?'#ffdb3d':colors[i];g.fillStyle='#fff';g.fillText(icon,56,56)
+ return el})
+ const dots=colors.map(col=>{
+ const el=document.createElement('canvas');el.width=el.height=96
+ const g=el.getContext('2d')!,r=g.createRadialGradient(34,24,2,48,48,45)
+ r.addColorStop(0,'#ffffff');r.addColorStop(.3,col);r.addColorStop(.74,col);r.addColorStop(1,'#191342')
+ g.fillStyle=r;g.beginPath();g.arc(48,48,45,0,7);g.fill()
+ g.strokeStyle=col;g.lineWidth=2;g.stroke()
+ return el})
+ const circle=(x:number,y:number,r:number,fill:string)=>{c.beginPath();c.arc(x,y,r,0,7);c.fillStyle=fill;c.fill()}
+ const ring=(x:number,y:number,r:number,col:string,l=2)=>{c.beginPath();c.arc(x,y,r,0,7);c.strokeStyle=col;c.lineWidth=l;c.stroke()}
+ function animate(t:number){
+ raf=requestAnimationFrame(animate)
+ if(!world)return
+ const dt=last?Math.max(0,Math.min(66,t-last)):0;last=t
+ const self=world.worms.find(w=>w.id===world!.id)
+ if(!self)return
+ const W=canvas.clientWidth,H=canvas.clientHeight,d=Math.min(devicePixelRatio,1.65,Math.sqrt(2200000/Math.max(1,W*H)))
+ if(canvas.width!==Math.round(W*d)||canvas.height!==Math.round(H*d)){canvas.width=Math.round(W*d);canvas.height=Math.round(H*d)}
+ c.setTransform(d,0,0,d,0,0);c.fillStyle='#130d28';c.fillRect(0,0,W,H)
+ // Locally predict input every frame, then bleed off server drift instead of snapping.
+ if(t-since<2400)for(const w of world.worms){
+ if(w===self){w.aim=input.angle??w.aim;w.boost=input.boost&&w.energy>3}
+ if(w.dead)continue
+ const error=corrections.get(w.id)
+ if(error){
+ const distance=Math.hypot(...error)
+ const k=Math.min(1-Math.exp(-dt/(w===self?175:120)),dt*(.075+Math.max(0,distance-55)*.004)/Math.max(1,distance))
+ const x=error[0]*k,y=error[1]*k
+ error[0]-=x;error[1]-=y
+ for(const p of w.path){p[0]=wrap(p[0]+x);p[1]=wrap(p[1]+y)}
+ }
+ advance(w,dt)
+ }
+ focus=self.path[0]
+ const zoom=Math.max(W/(size-40),H/(size-40),Math.min(1.65,Math.max(.76,Math.min(W,H)/585))/(1+Math.min(.32,self.score*.0025)))
+ const X=W/2,Y=H/2
+ c.save();c.translate(X,Y);c.scale(zoom,zoom)
+ const rx=X/zoom,ry=Y/zoom
+ const project=(p:Point):Point=>[delta(p[0]-focus[0]),delta(p[1]-focus[1])]
+ for(let j=-1;j<=1;j++)for(let k=-1;k<=1;k++){
+ const x=j*size-focus[0],y=k*size-focus[1]
+ if(x>rx||x+size< -rx||y>ry||y+size< -ry)continue
+ if(forest.naturalWidth)c.drawImage(forest,x,y,size+1,size+1)
+ }
+ for(let a=0;a<320;a++){
+ const [x,y]=project([a*137.73,a*a*91.3]);if(Math.abs(x)<rx&&Math.abs(y)<ry)circle(x,y,1.2+Math.sin(t*.002+a)*.7,'#c6bcff66')
+ }
+ c.textAlign='center';c.textBaseline='middle';c.fillStyle='#fff';c.direction='ltr'
+ for(const [a,b,n] of world.food){
+ const [x,y]=project([a,b]);if(Math.abs(x)>rx+30||Math.abs(y)>ry+30)continue
+ if(n===7){
+ const pulse=Math.sin(t*.005+a),r=53+4*pulse
+ c.drawImage(fruit[7],x-r,y-r,r*2,r*2)
+ ring(x,y,34+3*pulse,'#50caff',2)
+ c.save();c.font='bold 15px Arial';c.fillStyle='white';c.fillText('+15',x,y+42)
+ c.font='bold 22px Arial';c.fillText('✦',x+21,y-18+5*pulse);c.restore()
+ continue
+ }
+ const star=n===6, sz=(star?33:24)+2*Math.sin(t*.004+a)
+ c.drawImage(fruit[n],x-sz,y-sz,sz*2,sz*2)
+ }
+ c.shadowBlur=0
+ const alive=world.worms.filter(w=>!w.dead).sort((a,b)=>b.score-a.score)
+ const leader=alive[0]
+ function draw(w:Worm){
+ const r=radius(w),col=colors[w.color],path=w.path
+ c.save()
+ if(w.boost){
+ const [x,y]=project(path[0])
+ c.save();c.translate(x,y);c.rotate(w.angle);c.strokeStyle=col;c.lineWidth=2
+ for(let k=0;k<12;k++){
+ const off=(t*.4+k*39)%140,side=(k%2?1:-1)*(r+6+k*2)
+ c.globalAlpha=(1-off/140)*.9;c.beginPath();c.moveTo(-off,side);c.lineTo(-off-15-k*2,side);c.stroke()
+ }
+ c.restore();c.shadowBlur=0
+ }
+ for(let j=path.length-1;j>=1;j-=r>17?2:1){
+ const [x,y]=project(path[j]);if(Math.abs(x)>rx+35||Math.abs(y)>ry+35)continue
+ const rad=r*(.6+.48*Math.min(1,(path.length-j)/6))
+ c.drawImage(dots[w.color],x-rad,y-rad,rad*2,rad*2)
+ }
+ c.shadowBlur=0
+ const [x,y]=project(path[0])
+ c.translate(x,y)
+ if(w.shield>0){circle(0,0,r+12,'#55eeff29');ring(0,0,r+12+Math.sin(t/98)*2,'#97f9ff')}
+ if(w===self&&input.angle!=null){
+ c.save();c.rotate(input.angle);c.fillStyle='#fff';c.beginPath();c.moveTo(r+16,-6);c.lineTo(r+25,0);c.lineTo(r+16,6);c.fill();c.restore()
+ }
+ c.shadowBlur=11;c.shadowColor=col;circle(0,0,r+4,col);c.shadowBlur=0
+ if(faces.naturalWidth){
+ c.save();circle(0,0,r+1,col);c.clip()
+ const u=faces.width/4
+ c.drawImage(faces,w.pic%4*u,Math.floor(w.pic/4)*u,u,u,-r-1,-r-1,2*r+2,2*r+2);c.restore()}
+ c.font='bold 16px Arial'
+ const name=(w===leader&&w.score?'👑 ':'')+w.name
+ c.lineWidth=5;c.strokeStyle='#0b0926';c.strokeText(name,0,-r-19);c.fillStyle=w===self?'white':col;c.fillText(name,0,-r-19);c.restore()
+ }
+ for(const w of alive)if(w!==self)draw(w)
+ if(!self.dead)draw(self)
+ for(let i=bursts.length-1;i>=0;i--){
+ const b=bursts[i],f=(t-b.t)/770
+ if(f>1){bursts.splice(i,1);continue}
+ const [x,y]=project([b.x,b.y]);c.globalAlpha=1-f
+ ring(x,y,10+f*105,b.color,3)
+ for(let k=0;k<28;k++)circle(x+Math.cos(k*2.4)*f*(60+k*3),y+Math.sin(k*2.4)*f*(60+k*3),5*(1-f),k%2?b.color:'#ffde65')
+ c.globalAlpha=1
+ }
+ if(t-pop<620){
+ const f=(t-pop)/620
+ c.globalAlpha=1-f
+ for(let j=0;j<14;j++)circle(Math.cos(j*2.4)*80*f,Math.sin(j*2.4)*80*f,4,colors[j%10])
+ c.font='bold 24px Arial';c.fillStyle='#ffdc69';c.fillText('+'+bonus,0,-48-f*55);c.globalAlpha=1
+ }
+ c.restore()
+ const r=Math.min(54,W*.12,H*.09),mx=W-r-16,my=H-r-110
+ circle(mx,my,r,'#070c26e6');ring(mx,my,r,'#68ffe5bb',1.6)
+ ring(mx,my,r*.55,'#82dffa40',1)
+ c.beginPath();c.moveTo(mx-r,my);c.lineTo(mx+r,my);c.moveTo(mx,my-r);c.lineTo(mx,my+r);c.stroke()
+ const scale=(r-5)*Math.SQRT2/size
+ for(const [x,y,n] of world.food)if(n===6)circle(mx+delta(x-focus[0])*scale,my+delta(y-focus[1])*scale,1.3,'#ffd864')
+ for(const [x,y,n] of world.food)if(n===7){
+ const u=mx+delta(x-focus[0])*scale,v=my+delta(y-focus[1])*scale
+ ring(u,v,6+1.3*Math.sin(t*.005),'#50cbffbb',1.5)
+ circle(u,v,4.5,'#006aff');ring(u,v,4,'#a2faff',1)
+ circle(u-1,v-1,1.5,'white')
+ }
+ for(const w of alive){
+ if(w===self)continue
+ const x=mx+delta(w.path[0][0]-focus[0])*scale,y=my+delta(w.path[0][1]-focus[1])*scale
+ circle(x,y,3.6,colors[w.color]);ring(x,y,4,'#fff9',1)
+ }
+ c.save();c.translate(mx,my);c.rotate(self.angle);c.beginPath();c.moveTo(8,0);c.lineTo(-5,-5);c.lineTo(-3,0);c.lineTo(-5,5);c.closePath();c.fillStyle='white';c.fill();c.restore()
+ if(input.stick.length){const [x,y,u,v]=input.stick;circle(x,y,48,'#ffffff22');ring(x,y,48,'#ffffff99');circle(u,v,19,'#ffffffc9')}
+ }
+ raf=requestAnimationFrame(animate)
+ return {destroy:()=>cancelAnimationFrame(raf),set:(s:Frame,rtt=0)=>{
+ const now=performance.now(),prev=world?.worms.find(w=>w.id===s.id),me=s.worms.find(w=>w.id===s.id)
+ for(const w of world?.worms||[])if(!w.dead&&!s.worms.some(v=>v.id===w.id&&!v.dead))bursts.push({x:w.path[0][0],y:w.path[0][1],t:now,color:colors[w.color]})
+ if(prev&&me&&me.score>prev.score){bonus=me.score-prev.score;pop=now}
+ corrections.clear()
+ for(const w of s.worms){
+ const old=world?.worms.find(o=>o.id===w.id)
+ if(w.dead)continue
+ // Predict the elapsed return journey, using the latest steering on this device.
+ if(w===me)w.aim=input.angle??w.aim
+ for(let ms=Math.min(490,(s.age||0)+rtt/2);ms>0;ms-=40)advance(w,Math.min(40,ms))
+ if(!old||old.dead)continue
+ const dx=delta(w.path[0][0]-old.path[0][0]),dy=delta(w.path[0][1]-old.path[0][1])
+ if(Math.hypot(dx,dy)>410)continue
+ corrections.set(w.id,[dx,dy])
+ const n=Math.min(old.path.length,w.path.length)
+ for(let j=0;j<n;j++){
+ const p=w.path[j],q=old.path[j],a=Math.min(.42,j*.055)
+ p[0]=wrap(q[0]+delta(p[0]-dx-q[0])*a)
+ p[1]=wrap(q[1]+delta(p[1]-dy-q[1])*a)
+ }
+ if(w===me)w.angle=old.angle
+ }
+ world=s;since=now
+ }}
+}

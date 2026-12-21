@@ -1,0 +1,192 @@
+'use client'
+import {useRef,useState,useEffect,type PointerEvent} from 'react'
+import {Portrait,portraits} from '../Portrait'
+import {colors,type Worm} from './engine'
+import {renderer,unpack,type Frame,type Input} from './draw'
+import './worms.css'
+const labels=['فيروزي','وردي','ذهبي','بنفسجي','أزرق','ليموني','برتقالي','أرجواني','أبيض','أخضر']
+export default function Worms(){
+ const [name,setName]=useState(''),[pic,pick]=useState(4),[color,tint]=useState(0),[mode,setMode]=useState('loading'),[notice,tell]=useState(''),[muted,mute]=useState(false),[hero,setHero]=useState<Worm>(),[rank,setRank]=useState<Worm[]>([]),[best,record]=useState(0)
+ const canvas=useRef<HTMLCanvasElement>(null),dialog=useRef<HTMLDialogElement>(null),draw=useRef<ReturnType<typeof renderer>|null>(null)
+ const control=useRef<Input>({angle:null,boost:false,stick:[]}),pointer=useRef(-1),token=useRef(''),session=useRef(0),timer=useRef(0),previous=useRef<Worm|null>(null)
+ const audio=useRef<AudioContext|null>(null),clips=useRef<Record<string,AudioBuffer>>({}),silent=useRef(false)
+ function unlock(){
+ if(audio.current){void audio.current.resume();return}
+ if(!window.AudioContext)return
+ const a=audio.current=new AudioContext()
+ void a.resume()
+ window.speechSynthesis?.getVoices()
+ for(const key of ['upnaif','upmoajeb','uprayan'])fetch('/lammah/fx/'+key+'.wav').then(r=>r.arrayBuffer()).then(data=>a.decodeAudioData(data)).then(b=>clips.current[key]=b).catch(()=>{})
+ for(const key of ['pick','hit','roar','launch'])fetch('/lammah/fx/'+key+'.mp3').then(r=>r.arrayBuffer()).then(data=>a.decodeAudioData(data)).then(b=>clips.current[key]=b).catch(()=>{})
+ }
+ const [ping,setPing]=useState(0),[call,show]=useState<{player:Worm,pos:number}>()
+ const voice=useRef<AudioBufferSourceNode|null>(null),timeout=useRef(0),speaking=useRef(false)
+ function stopVoice(){
+ clearTimeout(timeout.current);timeout.current=0;show(undefined)
+ voice.current?.stop();voice.current=null
+ if(speaking.current)window.speechSynthesis?.cancel()
+ speaking.current=false
+ }
+ function announce(player:Worm,pos:number){
+ show({player,pos})
+ if(silent.current)return
+ const first=player.name.normalize('NFD').replace(/[\p{M}ـ]/gu,'').split(' ')[0].toLowerCase()
+ const key=['معجب','moajeb'].includes(first)?'upmoajeb':['ريان','rayan','rayyan'].includes(first)?'uprayan':['نايف','naif','nayef'].includes(first)?'upnaif':''
+ if(key&&clips.current[key]){sound(key);return}
+ const synth=window.speechSynthesis
+ if(!synth)return
+ const phrase=new SpeechSynthesisUtterance(player.name+(pos===1?' في الصدارة!':' يتقدّم!'))
+ phrase.lang='ar-SA'
+ const local=synth.getVoices().find(v=>v.localService&&/^ar/i.test(v.lang))
+ if(!local&&synth.getVoices().length)return
+ if(local)phrase.voice=local
+ speaking.current=true;synth.speak(phrase)
+ }
+ function sound(key:string){
+ const a=audio.current,b=clips.current[key]
+ if(silent.current||!a||!b)return
+ const src=a.createBufferSource(),gain=a.createGain()
+ if(key.startsWith('up'))voice.current=src
+ src.buffer=b;src.playbackRate.value=key==='pick'?1.5+Math.random()*.5:1
+ gain.gain.value=key==='pick'?.22:.44;src.connect(gain).connect(a.destination);src.start()
+ if(key==='pick'){gain.gain.exponentialRampToValueAtTime(.001,a.currentTime+.32);src.stop(a.currentTime+.34)}
+ }
+ function leave(){
+ stopVoice()
+ clearTimeout(timer.current);session.current++
+ if(previous.current&&!previous.current.dead)leaveBeacon(API+'/api/worms',new Blob([JSON.stringify({token:token.current,op:'leave'})],{type:'application/json'}))
+ previous.current=null;draw.current?.destroy();draw.current=null;setMode('setup');tell('')
+ }
+ useEffect(()=>{
+ token.current=crypto.randomUUID();setMode('setup')
+ setName(localStorage.wormName||localStorage.viewerName||'')
+ pick(Math.max(0,Math.min(15,parseInt(localStorage.lammaAvatar??'4')||0)))
+ tint(Math.max(0,Math.min(9,parseInt(localStorage.wormColor)||0)))
+ record(Number(localStorage.wormBest)||0);silent.current=localStorage.wormSound==='off';mute(silent.current)
+ window.addEventListener('pagehide',leave)
+ function release(){control.current.boost=false;control.current.stick=[];pointer.current=-1}
+ window.addEventListener('blur',release)
+ return()=>{window.removeEventListener('pagehide',leave);window.removeEventListener('blur',release);leave();void audio.current?.close()}
+ },[])
+ async function play(){
+ if(!name.trim())return
+ unlock();tell('');setMode('joining')
+ const id=++session.current
+ control.current={angle:null,boost:false,stick:[]};pointer.current=-1;previous.current=null
+ const input=control.current
+ token.current=crypto.randomUUID()
+ const ticket=token.current
+ let started=false,failures=0,seq=0,pending=0,applied=0,stamp=-1,ended=false
+ let board:Worm[]=[],latency=0
+ const queue=new Set<string>(),heard=new Map<string,number>()
+ function nextCall(){
+ if(ended||id!==session.current)return
+ const player=board.find(o=>queue.has(o.id))
+ if(!player){queue.clear();return}
+ queue.delete(player.id);heard.set(player.id,performance.now())
+ announce(player,board.indexOf(player)+1)
+ timeout.current=window.setTimeout(()=>{stopVoice();timeout.current=0;nextCall()},2300)
+ }
+ timeout.current=0
+ function schedule(delay=120){
+ if(ended||session.current!==id)return
+ clearTimeout(timer.current)
+ timer.current=window.setTimeout(poll,failures?240:delay)
+ }
+ async function poll(){
+ if(session.current!==id||ended)return
+ if(pending>=2){schedule(24);return}
+ const t=performance.now(),order=++seq,joining=!started
+ pending++
+ if(started)schedule()
+ try{
+ const response=await fetch(API+'/api/worms',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({op:started?'move':'join',token:ticket,compact:true,blue:true,seq:order,name,pic,color,angle:input.angle,boost:input.boost}),signal:AbortSignal.timeout(joining?90000:2600)})
+ const s=await response.json() as Frame&{error?:string}
+ if(session.current!==id){
+ if(joining&&response.ok)leaveBeacon(API+'/api/worms',new Blob([JSON.stringify({token:ticket,op:'leave'})],{type:'application/json'}))
+ return
+ }
+ if(ended||order<=applied)return
+ if(!response.ok){
+ if(response.status>=500)throw Error()
+ leave();tell(s.error||'تعذّر الدخول');return
+ }
+ applied=order
+ const elapsed=performance.now()-t
+ latency=latency ? .8*latency+.2*elapsed:elapsed
+ setPing(Math.round(latency))
+ if(s.at<=stamp)return
+ stamp=s.at
+ unpack(s)
+ const w=s.worms.find(a=>a.id===s.id)
+ if(!w)throw Error()
+ failures=0;tell('')
+ if(!started){
+ started=true;localStorage.wormName=name;localStorage.lammaAvatar=String(pic);localStorage.wormColor=String(color)
+ draw.current?.destroy();draw.current=renderer(canvas.current!,input);setMode('live');sound('launch');schedule()
+ }
+ if(previous.current&&w.kills>previous.current.kills)sound('roar')
+ previous.current=w;setHero({...w});const sorted=s.worms.filter(p=>!p.dead).sort((a,b)=>b.score-a.score)
+ sorted.forEach((o,i)=>{
+ const before=board.findIndex(v=>v.id===o.id)
+ if(before>i&&performance.now()-(heard.get(o.id)??-Infinity)>4500)queue.add(o.id)
+ if(before<i)queue.delete(o.id)
+ })
+ board=sorted;setRank(sorted)
+ if(!w.dead&&!timeout.current&&queue.size)nextCall()
+ draw.current?.set(s,latency)
+ if(w.score>Number(localStorage.wormBest||0)){record(w.score);localStorage.wormBest=String(w.score)}
+ if(w.dead){stopVoice();ended=true;clearTimeout(timer.current);sound('hit');timer.current=window.setTimeout(()=>{if(id===session.current){setMode('lost');draw.current?.destroy()}},720);return}
+ }catch{
+ if(session.current!==id||ended||order<=applied)return
+ if(++failures>5){leave();tell('تعذّر الاتصال. تحقق من الشبكة ثم جرّب مجددًا');return}
+ if(failures>1)tell('جارٍ استعادة الاتصال…')
+ }finally{pending--;if(!started)schedule()}
+ }
+ void poll()
+ }
+ function steer(e:PointerEvent<HTMLCanvasElement>){
+ const input=control.current
+ const touch=e.pointerType!=='mouse'
+ if(touch&&pointer.current!==e.pointerId)return
+ const [x,y]=touch?input.stick:[innerWidth/2,canvas.current!.clientHeight/2]
+ const dx=e.clientX-x,dy=e.clientY-y,d=Math.hypot(dx,dy)
+ if(d<7)return
+ input.angle=Math.atan2(dy,dx)
+ if(touch)input.stick=[x,y,x+dx*Math.min(1,48/d),y+dy*Math.min(1,48/d)]
+ }
+ function release(e:PointerEvent<HTMLCanvasElement>){
+ if(e.pointerType==='mouse')control.current.boost=false
+ if(pointer.current===e.pointerId){pointer.current=-1;control.current.stick=[]}
+ }
+ const live=mode==='live',lost=mode==='lost'
+ const audioButton=<button className="wSound" aria-label={muted?'تشغيل الصوت':'كتم الصوت'} onClick={()=>{unlock();silent.current=!muted;if(!muted)stopVoice();localStorage.wormSound=muted?'on':'off';mute(!muted);sound('pick')}}>{muted?'🔇':'🔊'}</button>
+ return <div className="wormPage">
+ <canvas className="field" ref={canvas} hidden={!live&&!lost} onContextMenu={e=>e.preventDefault()} onPointerMove={steer} onPointerDown={e=>{
+ e.currentTarget.setPointerCapture(e.pointerId)
+ if(e.pointerType==='mouse'){steer(e);control.current.boost=true}else{pointer.current=e.pointerId;control.current.stick=[e.clientX,e.clientY,e.clientX,e.clientY]}
+ }} onPointerUp={release} onPointerCancel={release} onLostPointerCapture={release}/>
+ {!live&&!lost&&<div className="wSetup">
+ <div className="wBar"><a href="/lammah/">حجرة ورقة مقص</a><b>لَمّة ✦</b>{audioButton}</div>
+ <div className="wBanner"><div><b>ساحة</b><h1>الديدان</h1><span>سباق بلا نهاية</span></div></div>
+ <div className="wBox">
+ <div className="previewW" style={{color:colors[color]}}>{Array.from({length:7},(_,i)=><i key={i} style={{animationDelay:i*-.16+'s'}}/>)}<Portrait n={pic}/></div>
+ <div className="wName"><button onClick={()=>dialog.current?.showModal()}><Portrait n={pic}/> اختر صورتك</button><input disabled={mode!=='setup'} aria-label="اسم اللاعب" placeholder="اسمك في الساحة" maxLength={16} value={name} onChange={e=>setName(e.target.value)}/></div>
+ <dialog className="picker" ref={dialog}><h2>اختر شخصيتك</h2><div>{portraits.map((n,i)=><button key={i} aria-label={n} aria-pressed={i===pic} onClick={()=>{pick(i);dialog.current?.close()}}><Portrait n={i}/></button>)}</div><button onClick={()=>dialog.current?.close()}>إغلاق</button></dialog>
+ <div className="palette">{colors.map((col,i)=><button key={col} style={{backgroundColor:col}} aria-label={labels[i]} aria-pressed={i===color} onClick={()=>tint(i)}>{i===color?'✓':''}</button>)}</div>
+ <button className="wGo" disabled={!name.trim()||mode!=='setup'} onClick={play}>{mode==='loading'?'نجهّز اللعبة…':mode==='joining'?'ندخل الساحة…':'العب الآن'}</button>
+ <p>وجّه بالماوس أو اسحب بإصبعك. اضغط مطوّلًا للتسريع ⚡</p>
+ <p>💎 ثلاث وجبات زرقاء تتجدّد على الخريطة، كل وجبة بـ١٥ نقطة والنجمة بـ٥ نقاط. تجنّب الاصطدام برأسك بجسم منافس. رأس برأس يخسر الاثنان.</p>
+ <small>أفضل نتيجة على جهازك {best}  •  لاعبون حقيقيون فقط  •  الصوت من ElevenLabs</small>
+ </div></div>}
+ {live&&hero&&<div className="wHud">
+ <div className="wStats"><b>⭐ {hero.score}　🎯 {hero.kills}</b><small>المركز {rank.findIndex(p=>p.id===hero.id)+1} من {rank.length} · <bdi dir="ltr">{ping} ms</bdi></small></div>
+ {call&&<div className="rankCall" role="status"><Portrait n={call.player.pic}/><span>🎙️ {call.player.name}<br/>{call.pos===1?'👑 في الصدارة':'↑ تقدّم للمركز '+call.pos}</span></div>}
+ <div className="wRank">{rank.slice(0,3).map((w,i)=><div key={w.id} style={{color:colors[w.color]}}>{i===0?'👑 ':''}{w.name} · {w.score}</div>)}</div>
+ {hero.shield>0&&<b className="safe">🛡️ حماية البداية</b>}
+ <div className="wBtns">{audioButton}<button onClick={leave}>خروج</button></div>
+ <button aria-label="تسريع" className="turbo" style={{background:'conic-gradient(#62ffec '+hero.energy+'%,#242342 0)'}} onContextMenu={e=>e.preventDefault()} onPointerDown={e=>{e.currentTarget.setPointerCapture(e.pointerId);control.current.boost=true;sound('launch')}} onLostPointerCapture={()=>control.current.boost=false} onPointerUp={()=>control.current.boost=false} onPointerCancel={()=>control.current.boost=false}><span>⚡</span></button>
+ </div>}
+ {lost&&hero&&<div className="lost"><div><Portrait n={hero.pic}/><h1>محاولة حلوة يا {hero.name}!</h1><p>اصطدمت بـ {hero.dead}</p><h2>⭐ {hero.score} نقطة　🎯 {hero.kills} إقصاء</h2><p>أفضل نتيجة لك {best}</p><button className="wGo" onClick={play}>العب مجددًا</button><button onClick={leave}>تغيير الشخصية واللون</button></div></div>}
+ {notice&&<aside>{notice}</aside>}</div>
+}
