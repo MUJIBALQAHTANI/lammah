@@ -19,7 +19,7 @@ export function unpack(s:Frame){
 }
 function bitmap(path:string){const i=new Image();i.src=path;return i}
 export function renderer(canvas:HTMLCanvasElement,input:Input){
- const c=canvas.getContext('2d')!,forest=bitmap('/lammah/woods.jpg'),faces=bitmap('/lammah/avatars.jpg')
+ const c=canvas.getContext('2d')!,dragonArt=bitmap('/lammah/dragons.jpg'),forest=bitmap('/lammah/woods.jpg'),faces=bitmap('/lammah/avatars.jpg')
  let world:Frame|undefined,raf=0,last=0,since=0,focus:Point=[0,0],bonus=0,pop=0
  const bursts:{x:number,y:number,t:number,color:string}[]=[]
  const drops=['🍓','🍇','🍋','🥝','🍉','🍒','⭐','💎']
@@ -141,8 +141,12 @@ export function renderer(canvas:HTMLCanvasElement,input:Input){
  c.shadowBlur=11;c.shadowColor=col;circle(0,0,r+4,col);c.shadowBlur=0
  if(faces.naturalWidth){
  c.save();circle(0,0,r+1,col);c.clip()
+ if(w.bot&&dragonArt.naturalWidth){
+ const u=dragonArt.width/3
+ c.drawImage(dragonArt,w.pic*u,0,u,dragonArt.height,-r-1,-r-1,2*r+2,2*r+2)
+ }else{
  const u=faces.width/4
- c.drawImage(faces,w.pic%4*u,Math.floor(w.pic/4)*u,u,u,-r-1,-r-1,2*r+2,2*r+2);c.restore()}
+ c.drawImage(faces,w.pic%4*u,Math.floor(w.pic/4)*u,u,u,-r-1,-r-1,2*r+2,2*r+2)}c.restore()}
  c.font='bold 16px Arial'
  const name=(w===leader&&w.score?'👑 ':'')+w.name
  c.lineWidth=5;c.strokeStyle='#0b0926';c.strokeText(name,0,-r-19);c.fillStyle=w===self?'white':col;c.fillText(name,0,-r-19);c.restore()
@@ -165,7 +169,13 @@ export function renderer(canvas:HTMLCanvasElement,input:Input){
  }
  c.restore()
  const r=Math.min(54,W*.12,H*.09),mx=W-r-16,my=H-r-110
- circle(mx,my,r,'#070c26e6');ring(mx,my,r,'#68ffe5bb',1.6)
+ c.save();c.translate(mx,my);c.rotate(t*.0015)
+ const glow=c.createRadialGradient(0,0,0,0,0,r)
+ glow.addColorStop(0,'#114451ef');glow.addColorStop(1,'#070c26ef')
+ c.fillStyle=glow;c.beginPath();c.arc(0,0,r,0,7);c.fill()
+ c.beginPath();c.moveTo(0,0);c.arc(0,0,r,-.65,0);c.fillStyle='#44ffe723';c.fill()
+ c.strokeStyle='#5bffe8';c.lineWidth=2;c.beginPath();c.moveTo(0,0);c.lineTo(r,0);c.stroke();c.restore()
+ ;ring(mx,my,r,'#68ffe5bb',1.6)
  ring(mx,my,r*.55,'#82dffa40',1)
  c.beginPath();c.moveTo(mx-r,my);c.lineTo(mx+r,my);c.moveTo(mx,my-r);c.lineTo(mx,my+r);c.stroke()
  const scale=(r-5)*Math.SQRT2/size
@@ -179,7 +189,10 @@ export function renderer(canvas:HTMLCanvasElement,input:Input){
  for(const w of alive){
  if(w===self)continue
  const x=mx+delta(w.path[0][0]-focus[0])*scale,y=my+delta(w.path[0][1]-focus[1])*scale
- circle(x,y,3.6,colors[w.color]);ring(x,y,4,'#fff9',1)
+ if(w.bot){
+ c.save();c.translate(x,y);c.rotate(Math.PI/4);c.fillStyle=colors[w.color];c.fillRect(-3,-3,6,6);c.strokeStyle='#fff';c.lineWidth=1;c.strokeRect(-3,-3,6,6);c.restore()
+ }else{circle(x,y,4,colors[w.color]);ring(x,y,5,'#fff',1.5)}
+ if(w===leader)ring(x,y,7+Math.sin(t*.006),'#ffd361',1.4)
  }
  c.save();c.translate(mx,my);c.rotate(self.angle);c.beginPath();c.moveTo(8,0);c.lineTo(-5,-5);c.lineTo(-3,0);c.lineTo(-5,5);c.closePath();c.fillStyle='white';c.fill();c.restore()
  if(input.stick.length){const [x,y,u,v]=input.stick;circle(x,y,48,'#ffffff22');ring(x,y,48,'#ffffff99');circle(u,v,19,'#ffffffc9')}

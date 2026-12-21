@@ -16,3 +16,21 @@
 .rankCall .portrait{width:34px;height:34px;flex:none;border-radius:50%}
 @keyframes rankIn{from{opacity:0;transform:translateX(25px)}}
 @media(max-height:440px){.rankCall{top:86px;right:110px;font-size:12px}}
+.dragonBadge{display:inline-block;flex:none;border-radius:50%;background:url('/lammah/dragons.jpg') center/300% 100%;width:32px;height:32px;box-shadow:0 0 10px #6cc4ff66;border:1px solid #fffe}
+.dragonStrip,.dragonStrip>div,.dragonWatch,.wRank>div{display:flex;align-items:center}
+.dragonStrip{max-width:630px;margin:10px auto;background:linear-gradient(108deg,#321453,#0d345c,#4b1628);border:1px solid #9e8af877;border-radius:22px;padding:9px 0;justify-content:space-around}
+.dragonStrip>div{gap:7px;font-size:16px;color:white}
+.dragonStrip small{display:block;color:#c8e9ff;font-size:11px}
+.dragonStrip .dragonBadge{width:clamp(32px,10vw,62px);height:clamp(32px,10vw,62px)}
+.wRank>div{gap:5px;line-height:1.3;font-size:13px;margin:3px 0}
+.wRank bdi{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:20vw}
+.wRank strong{margin-right:auto}
+.wRank .dragonBadge,.wRank .portrait{width:23px;height:23px;border-radius:50%;flex:none}
+.dragonWatch{position:absolute;left:max(14px,env(safe-area-inset-left));bottom:max(22px,env(safe-area-inset-bottom));flex-wrap:wrap;justify-content:center;width:100px;padding:5px;background:#080c27cf;border-radius:16px;color:#c0faff}
+.dragonWatch span{display:flex;margin:0 -2px}
+.dragonWatch b{font-size:11px;margin-top:4px}
+.dragonWatch .out{filter:grayscale(1);opacity:.38}
+.level1,.level2{color:#ffdc6c;animation:huntFlash 1s ease-in-out infinite alternate}
+.level2{color:#fff;background:#a01939eb}
+@keyframes huntFlash{to{box-shadow:0 0 18px #ff5e39}}
+@media(max-width:480px){.dragonStrip>div{font-size:13px;gap:3px}.dragonStrip small{font-size:10px}.dragonWatch{bottom:calc(86px + env(safe-area-inset-bottom));left:9px}.wRank>div{font-size:11px}.wRank bdi{max-width:15vw}}

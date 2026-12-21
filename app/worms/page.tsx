@@ -1,10 +1,13 @@
 'use client'
 import {useRef,useState,useEffect,type PointerEvent} from 'react'
 import {Portrait,portraits} from '../Portrait'
-import {colors,type Worm} from './engine'
+import {colors,dragons,tier,type Worm} from './engine'
 import {renderer,unpack,type Frame,type Input} from './draw'
 import './worms.css'
 const labels=['فيروزي','وردي','ذهبي','بنفسجي','أزرق','ليموني','برتقالي','أرجواني','أبيض','أخضر']
+function Badge({i}:{i:number}){
+ return <i className="dragonBadge" style={{backgroundPosition:i*50+'% center'}}/>
+}
 export default function Worms(){
  const [name,setName]=useState(''),[pic,pick]=useState(4),[color,tint]=useState(0),[mode,setMode]=useState('loading'),[notice,tell]=useState(''),[muted,mute]=useState(false),[hero,setHero]=useState<Worm>(),[rank,setRank]=useState<Worm[]>([]),[best,record]=useState(0)
  const canvas=useRef<HTMLCanvasElement>(null),dialog=useRef<HTMLDialogElement>(null),draw=useRef<ReturnType<typeof renderer>|null>(null)
@@ -105,7 +108,7 @@ export default function Worms(){
  pending++
  if(started)schedule()
  try{
- const response=await request(API+'/api/worms',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({op:started?'move':'join',token:ticket,compact:true,blue:true,reuseFood:true,seq:order,...(joining?{name,pic,color}:{}),angle:input.angle,boost:input.boost}),signal:AbortSignal.timeout(joining?8000:4900)})
+ const response=await request(API+'/api/worms',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({op:started?'move':'join',token:ticket,compact:true,blue:true,reuseFood:true,fast:true,patchFood:true,seq:order,...(joining?{name,pic,color}:{}),angle:input.angle,boost:input.boost}),signal:AbortSignal.timeout(joining?8000:4900)})
  const s=await response.json() as Frame&{error?:string}
  if(session.current!==id){
  if(joining&&response.ok)leaveBeacon(API+'/api/worms',new Blob([JSON.stringify({token:ticket,op:'leave'})],{type:'application/json'}))
@@ -138,7 +141,7 @@ export default function Worms(){
  previous.current=w;setHero({...w});const sorted=s.worms.filter(p=>!p.dead).sort((a,b)=>b.score-a.score)
  sorted.forEach((o,i)=>{
  const before=board.findIndex(v=>v.id===o.id)
- if(before>i&&performance.now()-(heard.get(o.id)??-Infinity)>4500)queue.add(o.id)
+ if(!o.bot&&before>i&&performance.now()-(heard.get(o.id)??-Infinity)>4500)queue.add(o.id)
  if(before<i)queue.delete(o.id)
  })
  board=sorted;setRank(sorted)
@@ -168,6 +171,7 @@ export default function Worms(){
  if(e.pointerType==='mouse')control.current.boost=false
  if(pointer.current===e.pointerId){pointer.current=-1;control.current.stick=[]}
  }
+ const danger=tier(rank.find(o=>!o.bot)?.score||0)
  const live=mode==='live',lost=mode==='lost'
  const audioButton=<button className="wSound" aria-label={muted?'تشغيل الصوت':'كتم الصوت'} onClick={()=>{unlock();silent.current=!muted;if(!muted)stopVoice();localStorage.wormSound=muted?'on':'off';mute(!muted);sound('pick')}}>{muted?'🔇':'🔊'}</button>
  return <div className="wormPage">
@@ -178,20 +182,23 @@ export default function Worms(){
  {!live&&!lost&&<div className="wSetup">
  <div className="wBar"><a href="/lammah/">حجرة ورقة مقص</a><b>لَمّة ✦</b>{audioButton}</div>
  <div className="wBanner"><div><b>ساحة</b><h1>الديدان</h1><span>سباق بلا نهاية</span></div></div>
+ <div className="dragonStrip">{dragons.map((name,i)=><div key={name}><Badge i={i}/><span>{name}<small>{['قاطع الطريق','صيّاد الجواهر','المراوغ'][i]}</small></span></div>)}</div>
  <div className="wBox">
  <div className="previewW" style={{color:colors[color]}}>{Array.from({length:7},(_,i)=><i key={i} style={{animationDelay:i*-.16+'s'}}/>)}<Portrait n={pic}/></div>
  <div className="wName"><button onClick={()=>dialog.current?.showModal()}><Portrait n={pic}/> اختر صورتك</button><input disabled={mode!=='setup'} aria-label="اسم اللاعب" placeholder="اسمك في الساحة" maxLength={16} value={name} onChange={e=>setName(e.target.value)}/></div>
  <dialog className="picker" ref={dialog}><h2>اختر شخصيتك</h2><div>{portraits.map((n,i)=><button key={i} aria-label={n} aria-pressed={i===pic} onClick={()=>{pick(i);dialog.current?.close()}}><Portrait n={i}/></button>)}</div><button onClick={()=>dialog.current?.close()}>إغلاق</button></dialog>
  <div className="palette">{colors.map((col,i)=><button key={col} style={{backgroundColor:col}} aria-label={labels[i]} aria-pressed={i===color} onClick={()=>tint(i)}>{i===color?'✓':''}</button>)}</div>
  <button className="wGo" disabled={!name.trim()||mode!=='setup'} onClick={play}>{mode==='loading'?'نجهّز اللعبة…':mode==='joining'?'ندخل الساحة…':'العب الآن'}</button>
+ <p>تشتد مطاردة المتصدّر عند ٥٠٠ نقطة، وعند ١٠٠٠ تهاجمه التنانين الثلاثة!</p>
  <p>وجّه بالماوس أو اسحب بإصبعك. اضغط مطوّلًا للتسريع ⚡</p>
  <p>💎 ثلاث وجبات زرقاء تتجدّد على الخريطة، كل وجبة بـ١٥ نقطة والنجمة بـ٥ نقاط. تجنّب الاصطدام برأسك بجسم منافس. رأس برأس يخسر الاثنان.</p>
- <small>أفضل نتيجة على جهازك {best}  •  لاعبون حقيقيون فقط  •  الصوت من ElevenLabs</small>
+ <small>أفضل نتيجة على جهازك {best}  •  ٣ تنانين ذكية  •  الصوت من ElevenLabs</small>
  </div></div>}
  {live&&hero&&<div className="wHud">
  <div className="wStats"><b>⭐ {hero.score}　🎯 {hero.kills}</b><small>المركز {rank.findIndex(p=>p.id===hero.id)+1} من {rank.length} · <bdi dir="ltr">{ping?ping+' ms':'…'}</bdi></small></div>
  {call&&<div className="rankCall" role="status"><Portrait n={call.player.pic}/><span>🎙️ {call.player.name}<br/>{call.pos===1?'👑 في الصدارة':'↑ تقدّم للمركز '+call.pos}</span></div>}
- <div className="wRank">{rank.slice(0,3).map((w,i)=><div key={w.id} style={{color:colors[w.color]}}>{i===0?'👑 ':''}{w.name} · {w.score}</div>)}</div>
+ <div className="wRank">{rank.slice(0,3).map((w,i)=><div key={w.id} style={{color:colors[w.color]}}>{w.bot?<Badge i={w.pic}/>:<Portrait n={w.pic}/>}<bdi>{i===0?'👑 ':''}{w.name}</bdi> <strong>{w.score}</strong></div>)}</div>
+ <div className={'dragonWatch level'+danger}>{dragons.map((n,i)=><span key={n} className={rank.some(o=>o.bot&&o.pic===i)?'':'out'}><Badge i={i}/></span>)}<b>{['حلبة التنانين','⚡ مطاردة','🔥 هجوم ثلاثي'][danger]}</b></div>
  {hero.shield>0&&<b className="safe">🛡️ حماية البداية</b>}
  <div className="wBtns">{audioButton}<button onClick={leave}>خروج</button></div>
  <button aria-label="تسريع" className="turbo" style={{background:'conic-gradient(#62ffec '+hero.energy+'%,#242342 0)'}} onContextMenu={e=>e.preventDefault()} onPointerDown={e=>{e.currentTarget.setPointerCapture(e.pointerId);control.current.boost=true;sound('launch')}} onLostPointerCapture={()=>control.current.boost=false} onPointerUp={()=>control.current.boost=false} onPointerCancel={()=>control.current.boost=false}><span>⚡</span></button>

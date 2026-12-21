@@ -2,7 +2,7 @@ import {WebSocketServer,WebSocket} from 'ws'
 import {existsSync,unlinkSync,chmodSync} from 'node:fs'
 import {createServer} from 'node:http'
 import {POST as game} from './app/api/game/route'
-import {POST as worms} from './app/api/worms/route'
+import {POST as worms,dispatch} from './app/api/worms/route'
 const server=createServer(async(req,res)=>{
  const origin=req.headers.origin
  if(origin&&origin!=='https://mujibalqahtani.github.io'&&origin!==process.env.DEV_ORIGIN){res.writeHead(403).end();return}
@@ -39,6 +39,7 @@ const lobby=new Set<WebSocket>()
 const alive=new WeakSet<WebSocket>()
 sockets.on('connection',ws=>{
  let count=0,start=Date.now(),foodCache=""
+ let previousFood:number[]=[]
  alive.add(ws)
  ws.on('pong',()=>alive.add(ws))
  ws.on('error',()=>ws.terminate())
@@ -50,17 +51,44 @@ sockets.on('connection',ws=>{
    const {id,path,body}=JSON.parse(raw.toString())
    if(!Number.isSafeInteger(id)||!['game','worms'].includes(path)||!body){ws.close(1008);return}
    if(path==='game')lobby.add(ws)
-   const payload=JSON.stringify(body)
-   const req=new Request('http://localhost/api/'+path,{method:'POST',headers:{'content-type':'application/json','content-length':String(Buffer.byteLength(payload))},body:payload})
-   const result=await (path==='game'?game:worms)(req)
-   const data=await result.json()
-   // WebSocket guarantees ordering. Keep the food cache local to this connection.
+   const begin=performance.now()
+   let data:any,status:number
+   if(path==='worms'){
+    if(raw.length>1400){ws.close(1009);return}
+    ;({data,status}=dispatch(body))
+   }else{
+    const payload=JSON.stringify(body)
+    const req=new Request('http://localhost/api/game',{method:'POST',headers:{'content-type':'application/json','content-length':String(Buffer.byteLength(payload))},body:payload})
+    const result=await game(req)
+    status=result.status;data=await result.json()
+   }
    if(path==='worms'&&body.reuseFood&&Array.isArray(data.food)){
     const packed=JSON.stringify(data.food)
     if(body.op==='move'&&foodCache===packed)data.food=null
-    else foodCache=packed
+    else{
+     const fresh:number[]=data.food
+     if(body.op==='move'&&body.patchFood&&previousFood.length){
+      // The arena only removes entries and appends new drops. Preserve duplicates by index.
+      const removed:number[]=[]
+      let cursor=0
+      previousFood.forEach((item,index)=>{
+       if(item===fresh[cursor])cursor++
+       else removed.push(index)
+      })
+      if(cursor>fresh.length*.7){
+       data.food=null
+       data.patch=[removed,fresh.slice(cursor)]
+      }
+     }
+     previousFood=fresh
+     foodCache=packed
+    }
    }
-   if(ws.readyState===1)ws.send(JSON.stringify({id,status:result.status,data}))
+   if(path==='worms'&&body.fast&&body.compact&&data.worms){
+    data.fast=true
+    data.worms=data.worms.map((w:any)=>[w.id,w.name,w.pic,w.color,w.angle,w.aim,w.score,w.shield,w.dead,+w.bot,+w.boost,Math.round(w.energy),w.kills,w.length,w.tail,w.path])
+   }
+   if(ws.readyState===1)ws.send(JSON.stringify({id,status,data,cpu:Math.round((performance.now()-begin)*100)/100}))
    if(path==='game'&&data.seats&&!data.error&&body.op!=='sync'){
     for(const peer of lobby)if(peer!==ws&&peer.readyState===1&&!peer.bufferedAmount)peer.send('{"refresh":true}')
    }

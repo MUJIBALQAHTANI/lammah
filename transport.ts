@@ -10,6 +10,12 @@ export function request(url:string,options:RequestInit){
    const msg=JSON.parse(data)
    if(msg.refresh){window.dispatchEvent(new Event('roundChange'));return}
    if(msg.data?.worms){
+    if(msg.data.fast)msg.data.worms=msg.data.worms.map(([id,name,pic,color,angle,aim,score,shield,dead,bot,boost,energy,kills,length,tail,path]:any[])=>({id,name,pic,color,angle,aim,score,shield,dead,bot:!!bot,boost:!!boost,energy,kills,length,tail,path}))
+    if(msg.data.patch&&food){
+     const [removed,added]=msg.data.patch
+     const drop=new Set(removed)
+     food=food.filter((_,i)=>!drop.has(i)).concat(added)
+    }
     if(msg.data.food===null)msg.data.food=food
     else food=msg.data.food
    }

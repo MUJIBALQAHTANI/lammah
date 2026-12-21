@@ -75,6 +75,7 @@ export function collisions(s:World){
 }
 export function tick(s:World){
  s.at+=step
+ if(Math.floor(s.at/step)%3===0)think(s)
  for(const w of s.worms){
  if(w.dead)continue
  w.shield=Math.max(0,w.shield-step)
@@ -89,7 +90,63 @@ export function tick(s:World){
  fill(s)
 }
 export function simulate(s:World,now:number){
- s.worms=s.worms.filter(w=>!w.bot&&now-w.seen<(w.dead?60000:9000))
+ s.worms=s.worms.filter(w=>w.bot?(!w.dead||now-w.seen<2500):now-w.seen<(w.dead?60000:9000))
+ stock(s)
  if(now-s.at>600)s.at=now-600
  while(s.at+step<=now)tick(s)
+}
+
+export const dragons=['لهيب','صقيع','طيف']
+export const tier=(score:number)=>score>=1000?2:score>=500?1:0
+export function stock(s:World){
+ if(!s.worms.some(w=>!w.bot&&!w.dead)){
+ s.worms=s.worms.filter(w=>!w.bot)
+ return
+ }
+ for(let i=0;i<3;i++){
+ const id='dragon'+i
+ if(s.worms.some(w=>w.id===id))continue
+ const bot=spawn(s,id,dragons[i],i,[6,4,7][i])
+ bot.bot=true
+ s.worms.push(bot)
+ }
+}
+export function think(s:World){
+ const humans=s.worms.filter(w=>!w.bot&&!w.dead&&!w.shield).sort((a,b)=>b.score-a.score)
+ const target=humans[0],level=tier(target?.score||0)
+ for(const bot of s.worms){
+ if(!bot.bot||bot.dead)continue
+ const i=bot.pic,head=bot.path[0]
+ const near=target?Math.sqrt(distance(head,target.path[0])):Infinity
+ const hunt=!!target&&!bot.shield&&(level===2||level===1&&i!==1||near<[285,120,200][i])
+ let goal:Point=head
+ if(hunt){
+ // Intercept the next turn, flank from opposite sides or guard a gem.
+ const a=target.angle,lead=[96,165,135][i]+level*20
+ const side=[0,72,-72][i]*(level===2 ? .55 : 1)
+ goal=[target.path[0][0]+Math.cos(a)*lead-Math.sin(a)*side,target.path[0][1]+Math.sin(a)*lead+Math.cos(a)*side]
+ }else{
+ let best=Infinity
+ for(const [x,y,n] of s.food){
+ const value=n===7?[3,15,6][i]:n===6?4:1
+ const cost=distance(head,[x,y])/value
+ if(cost<best){best=cost;goal=[x,y]}
+ }
+ }
+ const desired=Math.atan2(delta(goal[1]-head[1]),delta(goal[0]-head[0]))
+ const obstacles:Point[]=[]
+ for(const w of s.worms)if(w!==bot&&!w.dead&&!w.shield){
+ for(let j=0;j<w.path.length;j+=2)if(distance(head,w.path[j])<155**2)obstacles.push(w.path[j])
+ }
+ let best=Infinity
+ for(const a of [desired,bot.angle,bot.angle+.65,bot.angle-.65,bot.angle+1.4,bot.angle-1.4]){
+ let cost=1-Math.cos(a-desired)+.1*(1-Math.cos(a-bot.angle))
+ for(const d of [28,58,95]){
+ const p:Point=[head[0]+Math.cos(a)*d,head[1]+Math.sin(a)*d]
+ for(const q of obstacles)if(distance(p,q)<(radius(bot)+26)**2)cost+=100/d
+ }
+ if(cost<best){best=cost;bot.aim=a}
+ }
+ bot.boost=hunt&&near>110&&near<340+level*240&&bot.energy>[36,58,45][i]-level*12&&best<.5&&Math.cos(bot.angle-bot.aim)>.82
+ }
 }
