@@ -2,8 +2,11 @@ import {DatabaseSync} from 'node:sqlite'
 import {readFileSync} from 'node:fs'
 const db=new DatabaseSync(':memory:')
 db.exec(readFileSync('schema.sql','utf8'))
+// Bind values per invocation. Only immutable SQL strings share a prepared statement.
+const statements=new Map<string,ReturnType<typeof db.prepare>>()
 function prepare(sql:string){
- const stmt=db.prepare(sql)
+ const stmt=statements.get(sql)??db.prepare(sql)
+ if(!statements.has(sql)&&statements.size<64)statements.set(sql,stmt)
  let args:any[]=[]
  return {
  bind(...values:any[]){args=values;return this},

@@ -38,7 +38,7 @@ server.on('upgrade',(req,socket,head)=>{
 const lobby=new Set<WebSocket>()
 const alive=new WeakSet<WebSocket>()
 sockets.on('connection',ws=>{
- let count=0,start=Date.now()
+ let count=0,start=Date.now(),foodCache=""
  alive.add(ws)
  ws.on('pong',()=>alive.add(ws))
  ws.on('error',()=>ws.terminate())
@@ -54,6 +54,12 @@ sockets.on('connection',ws=>{
    const req=new Request('http://localhost/api/'+path,{method:'POST',headers:{'content-type':'application/json','content-length':String(Buffer.byteLength(payload))},body:payload})
    const result=await (path==='game'?game:worms)(req)
    const data=await result.json()
+   // WebSocket guarantees ordering. Keep the food cache local to this connection.
+   if(path==='worms'&&body.reuseFood&&Array.isArray(data.food)){
+    const packed=JSON.stringify(data.food)
+    if(body.op==='move'&&foodCache===packed)data.food=null
+    else foodCache=packed
+   }
    if(ws.readyState===1)ws.send(JSON.stringify({id,status:result.status,data}))
    if(path==='game'&&data.seats&&!data.error&&body.op!=='sync'){
     for(const peer of lobby)if(peer!==ws&&peer.readyState===1&&!peer.bufferedAmount)peer.send('{"refresh":true}')
@@ -71,4 +77,4 @@ const sock=process.env.LAMMAH_SOCKET
 if(sock){
  if(existsSync(sock))unlinkSync(sock)
  server.listen(sock,()=>chmodSync(sock,0o660))
-}else server
+}else server.listen(Number(process.env.PORT||3210),'0.0.0.0')

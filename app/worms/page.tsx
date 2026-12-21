@@ -77,7 +77,7 @@ export default function Worms(){
  token.current=crypto.randomUUID()
  const ticket=token.current
  let started=false,failures=0,seq=0,pending=0,applied=0,stamp=-1,ended=false
- let board:Worm[]=[],latency=0
+ let board:Worm[]=[],latency=0,lastPacket=0,lastFrame=0,lastSent=0,lastAim:number|null=null,lastBoost=false
  const queue=new Set<string>(),heard=new Map<string,number>()
  function nextCall(){
  if(ended||id!==session.current)return
@@ -88,19 +88,24 @@ export default function Worms(){
  timeout.current=window.setTimeout(()=>{stopVoice();timeout.current=0;nextCall()},2300)
  }
  timeout.current=0
- function schedule(delay=95){
+ function schedule(delay=85){
  if(ended||session.current!==id)return
  clearTimeout(timer.current)
  timer.current=window.setTimeout(poll,failures?240:delay)
  }
  async function poll(){
  if(session.current!==id||ended)return
- if(pending>=2){schedule(24);return}
+ // Pipeline input under high RTT, with backpressure during outages.
+ const clock=performance.now()
+ const turning=input.angle!==lastAim||input.boost!==lastBoost
+ if(started&&clock-lastPacket>1200)tell('الاتصال متأخر… الحركة مستمرة')
+ if(pending>=10||(!turning&&clock-lastSent<120&&started)){schedule(30);return}
+ lastSent=clock;lastAim=input.angle;lastBoost=input.boost
  const t=performance.now(),order=++seq,joining=!started
  pending++
  if(started)schedule()
  try{
- const response=await request(API+'/api/worms',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({op:started?'move':'join',token:ticket,compact:true,blue:true,seq:order,name,pic,color,angle:input.angle,boost:input.boost}),signal:AbortSignal.timeout(joining?8000:2600)})
+ const response=await request(API+'/api/worms',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({op:started?'move':'join',token:ticket,compact:true,blue:true,reuseFood:true,seq:order,...(joining?{name,pic,color}:{}),angle:input.angle,boost:input.boost}),signal:AbortSignal.timeout(joining?8000:4900)})
  const s=await response.json() as Frame&{error?:string}
  if(session.current!==id){
  if(joining&&response.ok)leaveBeacon(API+'/api/worms',new Blob([JSON.stringify({token:ticket,op:'leave'})],{type:'application/json'}))
@@ -112,15 +117,19 @@ export default function Worms(){
  leave();tell(s.error||'تعذّر الدخول');return
  }
  applied=order
- const elapsed=performance.now()-t
+ lastPacket=performance.now()
+ const elapsed=lastPacket-t
+ failures=0;tell('')
  if(!joining){latency=latency ? .8*latency+.2*elapsed:elapsed;setPing(Math.round(latency))}
  else setPing(0)
+ // Coalesce replies after stalls, but keep updating even on a sustained slow link.
  if(s.at<=stamp)return
+ if(elapsed>1600&&lastPacket-lastFrame<120&&!s.worms.some(v=>v.id===s.id&&v.dead))return
+ lastFrame=lastPacket
  stamp=s.at
  unpack(s)
  const w=s.worms.find(a=>a.id===s.id)
  if(!w)throw Error()
- failures=0;tell('')
  if(!started){
  started=true;localStorage.wormName=name;localStorage.lammaAvatar=String(pic);localStorage.wormColor=String(color)
  draw.current?.destroy();draw.current=renderer(canvas.current!,input);setMode('live');sound('launch');schedule()
@@ -134,12 +143,12 @@ export default function Worms(){
  })
  board=sorted;setRank(sorted)
  if(!w.dead&&!timeout.current&&queue.size)nextCall()
- draw.current?.set(s,latency)
+ draw.current?.set(s,Math.min(elapsed*1.15,latency*.35+elapsed*.65))
  if(w.score>Number(localStorage.wormBest||0)){record(w.score);localStorage.wormBest=String(w.score)}
  if(w.dead){stopVoice();ended=true;clearTimeout(timer.current);sound('hit');timer.current=window.setTimeout(()=>{if(id===session.current){setMode('lost');draw.current?.destroy()}},720);return}
  }catch{
  if(session.current!==id||ended||order<=applied)return
- if(++failures>5){leave();tell('تعذّر الاتصال. تحقق من الشبكة ثم جرّب مجددًا');return}
+ if(++failures>5&&(!started||performance.now()-lastPacket>8500)){leave();tell('تعذّر الاتصال. تحقق من الشبكة ثم جرّب مجددًا');return}
  if(failures>1)tell('جارٍ استعادة الاتصال…')
  }finally{pending--;if(!started)schedule()}
  }

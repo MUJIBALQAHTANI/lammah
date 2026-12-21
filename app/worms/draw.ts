@@ -23,7 +23,11 @@ export function renderer(canvas:HTMLCanvasElement,input:Input){
  let world:Frame|undefined,raf=0,last=0,since=0,focus:Point=[0,0],bonus=0,pop=0
  const bursts:{x:number,y:number,t:number,color:string}[]=[]
  const drops=['🍓','🍇','🍋','🥝','🍉','🍒','⭐','💎']
+ // Keep rendering independent of packet cadence. Only the server awards points and kills.
  const corrections=new Map<string,Point>()
+ const velocity:Point=[0,0]
+ const history:{time:number,angle:number|null,boost:boolean}[]=[]
+ let zoom=0
  const fruit=drops.map((icon,i)=>{
  const el=document.createElement('canvas');el.width=el.height=112
  const g=el.getContext('2d')!
@@ -53,21 +57,34 @@ export function renderer(canvas:HTMLCanvasElement,input:Input){
  if(canvas.width!==Math.round(W*d)||canvas.height!==Math.round(H*d)){canvas.width=Math.round(W*d);canvas.height=Math.round(H*d)}
  c.setTransform(d,0,0,d,0,0);c.fillStyle='#130d28';c.fillRect(0,0,W,H)
  // Locally predict input every frame, then bleed off server drift instead of snapping.
- if(t-since<2400)for(const w of world.worms){
+ const recent=history[history.length-1]
+ if(!recent||recent.angle!==input.angle||recent.boost!==input.boost)
+ history.push({time:t,angle:input.angle,boost:input.boost})
+ while(history.length>1&&history[1].time<t-1800)history.shift()
+ if(t-since<6000)for(const w of world.worms){
  if(w===self){w.aim=input.angle??w.aim;w.boost=input.boost&&w.energy>3}
  if(w.dead)continue
  const error=corrections.get(w.id)
  if(error){
- const distance=Math.hypot(...error)
- const k=Math.min(1-Math.exp(-dt/(w===self?175:120)),dt*(.075+Math.max(0,distance-55)*.004)/Math.max(1,distance))
- const x=error[0]*k,y=error[1]*k
+ // Limit drift correction below cruising speed, even after a long pause.
+ const distance=Math.max(1,Math.hypot(...error))
+ const speed=Math.min(w===self ? .098 : .135,distance/(w===self?230:165))
+ const targetX=error[0]*speed/distance,targetY=error[1]*speed/distance
+ let x=targetX*dt,y=targetY*dt
+ if(w===self){
+ const ease=1-Math.exp(-dt/78)
+ velocity[0]+=(targetX-velocity[0])*ease
+ velocity[1]+=(targetY-velocity[1])*ease
+ x=velocity[0]*dt;y=velocity[1]*dt
+ }
  error[0]-=x;error[1]-=y
  for(const p of w.path){p[0]=wrap(p[0]+x);p[1]=wrap(p[1]+y)}
  }
  advance(w,dt)
  }
  focus=self.path[0]
- const zoom=Math.max(W/(size-40),H/(size-40),Math.min(1.65,Math.max(.76,Math.min(W,H)/585))/(1+Math.min(.32,self.score*.0025)))
+ const targetZoom=Math.max(W/(size-40),H/(size-40),Math.min(1.65,Math.max(.76,Math.min(W,H)/585))/(1+Math.min(.32,self.score*.0025)))
+ zoom=zoom?zoom+(targetZoom-zoom)*(1-Math.exp(-dt/240)):targetZoom
  const X=W/2,Y=H/2
  c.save();c.translate(X,Y);c.scale(zoom,zoom)
  const rx=X/zoom,ry=Y/zoom
@@ -176,20 +193,38 @@ export function renderer(canvas:HTMLCanvasElement,input:Input){
  for(const w of s.worms){
  const old=world?.worms.find(o=>o.id===w.id)
  if(w.dead)continue
- // Predict the elapsed return journey, using the latest steering on this device.
- if(w===me)w.aim=input.angle??w.aim
- for(let ms=Math.min(490,(s.age||0)+rtt/2);ms>0;ms-=40)advance(w,Math.min(40,ms))
+ // Replay recent turns instead of applying the newest aim to the entire delay.
+ const lead=Math.min(950,(s.age||0)+rtt/2)
+ let cursor=0
+ for(let ms=lead;ms>0;ms-=20){
+ if(w===me&&history.length){
+ while(cursor+1<history.length&&history[cursor+1].time<=now-ms)cursor++
+ const command=history[cursor]
+ if(command.time<=now-ms){
+ w.aim=command.angle??w.aim
+ w.boost=command.boost&&w.energy>3
+ }
+ }
+ advance(w,Math.min(20,ms))
+ }
  if(!old||old.dead)continue
  const dx=delta(w.path[0][0]-old.path[0][0]),dy=delta(w.path[0][1]-old.path[0][1])
- if(Math.hypot(dx,dy)>410)continue
+ if(now-since>6000){velocity.fill(0);continue}
  corrections.set(w.id,[dx,dy])
+ if(w===me){
+ // Preserve the continuous local trail; grow it naturally from confirmed score.
+ w.path=old.path
+ w.angle=old.angle
+ w.aim=input.angle??w.aim
+ continue
+ }
  const n=Math.min(old.path.length,w.path.length)
  for(let j=0;j<n;j++){
  const p=w.path[j],q=old.path[j],a=Math.min(.42,j*.055)
  p[0]=wrap(q[0]+delta(p[0]-dx-q[0])*a)
  p[1]=wrap(q[1]+delta(p[1]-dy-q[1])*a)
  }
- if(w===me)w.angle=old.angle
+
  }
  world=s;since=now
  }}

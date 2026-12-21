@@ -5,9 +5,14 @@ export function request(url:string,options:RequestInit){
  if(!window.WebSocket||Date.now()<retryAt)return fetch(url,options)
  if(!current||current.readyState>=2){
   const socket=current=new WebSocket(API.replace(/^http/,'ws')+'/ws')
+  let food:number[]|undefined
   socket.onmessage=({data})=>{
    const msg=JSON.parse(data)
    if(msg.refresh){window.dispatchEvent(new Event('roundChange'));return}
+   if(msg.data?.worms){
+    if(msg.data.food===null)msg.data.food=food
+    else food=msg.data.food
+   }
    const task=pending.get(msg.id)
    if(task?.socket===socket)task.finish(new Response(JSON.stringify(msg.data),{status:msg.status}))
   }
