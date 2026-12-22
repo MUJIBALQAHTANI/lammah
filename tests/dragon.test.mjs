@@ -105,3 +105,29 @@ test('even a capped dragon shrinks, regrows by eating and cannot go negative',()
  gain(w,1);advance(w,40);advance(w,40)
  assert.equal(w.path.length,258)
 })
+
+import {size,capacity,distance,foodCount} from '../app/worms/engine.ts'
+test('four walls and corners turn back even under sustained boost',()=>{
+ const s=seed(0)
+ assert(distance([10,50],[size-10,50])>(size-30)**2)
+ for(const [x,y] of [[26,26],[26,size-26],[size-26,26],[size-26,size-26],[26,1500],[1500,26],[1500,size-26],[size-26,1500]]){
+  const w=spawn(s,'a','a',0,0)
+  w.path=[[x,y]];w.angle=w.aim=Math.atan2(y-size/2,x-size/2);gain(w,1000);w.boost=true
+  for(let i=0;i<500;i++){
+   const prev=w.path[0]
+   advance(w,40)
+   assert(distance(prev,w.path[0])<12**2)
+   assert(w.path.every(p=>p.every(v=>v>=26&&v<=size-26)))
+  }
+ }
+})
+test('bounded food and spawn paths for a full arena',()=>{
+ const s=seed(0)
+ assert.equal(s.food.length,foodCount)
+ assert.equal(s.food.filter(f=>f[2]===7).length,3)
+ assert(s.food.every(([x,y])=>x>=40&&x<=size-40&&y>=40&&y<=size-40))
+ for(let i=0;i<capacity;i++)s.worms.push(spawn(s,''+i,'test',0,0))
+ stock(s)
+ assert.equal(s.worms.length,21)
+ assert(s.worms.every(w=>w.path.every(p=>p.every(v=>v>=26&&v<=size-26))))
+})

@@ -57,3 +57,5 @@
 .trailLabel{bottom:calc(max(18px,env(safe-area-inset-bottom)) + var(--boost-size) + 21px + min(24vw,108px,18vh))}
 @media(max-width:365px){.wormPage .turbo{right:8px}.wormPage .wBtns{right:auto;left:16px;transform:none}}
 @media(max-height:440px){.wormPage{--boost-size:96px}.trailLabel{bottom:24px;right:130px}.rankCall{right:145px}}
+.humanCount{font-size:13px;color:#9bffec}
+@media(max-width:480px){.wStats{max-width:49vw;font-size:13px;padding:8px 6px}.wStats small,.humanCount{font-size:12px}.wRank strong{font-size:17px}}

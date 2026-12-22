@@ -2,7 +2,7 @@
 import {useRef,useState,useEffect,type PointerEvent} from 'react'
 const portraits=['زمرد','جوري','ليان','دانة','الفارس','الأمير','المحارب','الشيخ','لولو','سعد','نور','الطيّار','الصقر','النمر الثلجي','الجمل','الأسد']
 function Portrait({n}:{n:number}){return <span className="portrait" role="img" aria-label={portraits[n]} style={{backgroundPosition:(n%4)*100/3+'% '+Math.floor(n/4)*100/3+'%'}}/>}
-import {colors,dragons,skinColors,tier,type Worm} from './engine'
+import {capacity,colors,dragons,skinColors,tier,type Worm} from './engine'
 import {renderer,unpack,type Frame,type Input} from './draw'
 import './worms.css'
 const labels=['العنقاء','الجليد','البرق','المخلب','الكرز','الهلال']
@@ -126,7 +126,7 @@ export default function Worms(){
  pending++
  if(started)schedule()
  try{
- const response=await request(API+'/api/worms',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({op:started?'move':'join',token:ticket,compact:true,blue:true,reuseFood:true,fast:true,patchFood:true,seq:order,...(joining?{name,pic,color,recovery:sessionStorage.dragonKey}:{}),angle:input.angle,boost:input.boost}),signal:AbortSignal.timeout(joining?8000:4900)})
+ const response=await request(API+'/api/worms',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({op:started?'move':'join',token:ticket,map:2,compact:true,blue:true,reuseFood:true,fast:true,patchFood:true,seq:order,...(joining?{name,pic,color,recovery:sessionStorage.dragonKey}:{}),angle:input.angle,boost:input.boost}),signal:AbortSignal.timeout(joining?8000:4900)})
  const s=await response.json() as Frame&{error?:string}
  if(session.current!==id){
  if(joining&&response.ok)leaveBeacon(API+'/api/worms',new Blob([JSON.stringify({token:ticket,op:'leave'})],{type:'application/json'}))
@@ -212,11 +212,11 @@ export default function Worms(){
  <button className="wGo" disabled={!name.trim()||mode!=='setup'} onClick={play}>{mode==='loading'?'نجهّز اللعبة…':mode==='joining'?'ندخل الساحة…':'العب الآن'}</button>
  <p>بعد الهزيمة، العب مجددًا من نفس التبويب واتبع النجمة الذهبية لاستعادة نقاطك.</p>
  <p>وجّه بالماوس أو اسحب بإصبعك. اجمع الأكل ثم اضغط مطوّلًا على ⚡ للتسريع. كل نصف ثانية تستهلك نقطة وتقصّر ذيلك.</p>
- <p>💎 ثلاث وجبات زرقاء تتجدّد على الخريطة، كل وجبة بـ١٥ نقطة والنجمة بـ٥ نقاط. تجنّب الاصطدام برأسك بجسم منافس. رأس برأس يخسر الاثنان.</p>
- <small>أفضل نتيجة على جهازك {best}  •  تنين منافس واحد</small>
+ <p>الحدود المضيئة تعيدك للداخل بأمان. 💎 ثلاث وجبات زرقاء تتجدّد على الخريطة، كل وجبة بـ١٥ نقطة والنجمة بـ٥ نقاط. تجنّب الاصطدام برأسك بجسم منافس. رأس برأس يخسر الاثنان.</p>
+ <small>أفضل نتيجة على جهازك {best}  •  ٢٠ لاعبًا + لهيب</small>
  </div></div>}
  {live&&hero&&<div className="wHud">
- <div className="wStats"><b>⭐ {hero.score}　🎯 {hero.kills}</b><small>المركز {rank.findIndex(p=>p.id===hero.id)+1} من {rank.length} · <bdi dir="ltr">{ping?ping+' ms':'…'}</bdi></small></div>
+ <div className="wStats"><b>⭐ {hero.score}　🎯 {hero.kills} <span className="humanCount" aria-label="عدد اللاعبين">👤 <bdi dir="ltr">{rank.filter(o=>!o.bot).length}/{capacity}</bdi></span></b><small>المركز {rank.findIndex(p=>p.id===hero.id)+1} من {rank.length} · <bdi dir="ltr">{ping?ping+' ms':'…'}</bdi></small></div>
  {call&&<div className="rankCall" role="status"><Portrait n={call.player.pic}/><span>🎙️ {call.player.name}<br/>{call.pos===1?'👑 في الصدارة':'↑ تقدّم للمركز '+call.pos}</span></div>}
  <div className="wRank">{rank.slice(0,3).map((w,i)=><div key={w.id} style={{color:colors[w.color]}}>{w.bot?<Badge i={w.pic}/>:<Portrait n={w.pic}/>}<bdi>{i===0?'👑 ':''}{w.name}</bdi> <strong>{w.score}</strong></div>)}</div>
  <div className={'dragonWatch level'+danger}>{dragons.map((n,i)=><span key={n} className={rank.some(o=>o.bot&&o.pic===i)?'':'out'}><Badge i={i}/></span>)}<b>{['لهيب','⚡ مطاردة','🔥 مطاردة شرسة'][danger]}</b></div>

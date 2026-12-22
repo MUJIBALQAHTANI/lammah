@@ -1,9 +1,9 @@
-import {colors,skinColors,type Trail,delta,wrap,radius,size,advance,type Worm,type Point,type World} from './engine'
+import {colors,skinColors,type Trail,bound,radius,size,advance,type Worm,type Point,type World} from './engine'
 export type Frame=Omit<World,"trails">&{trail?:Trail,id:string,age?:number}
 export type Input={angle:number|null,boost:boolean,stick:number[]}
 export function unpack(s:Frame){
- const point=(v:number):Point=>[v>>11,v&2047]
- if(typeof s.food[0]==='number')s.food=(s.food as unknown as number[]).map(v=>[v>>14,(v>>3)&2047,v&7])
+ const point=(v:number):Point=>[v>>12,v&4095]
+ if(typeof s.food[0]==='number')s.food=(s.food as unknown as number[]).map(v=>[v>>15,(v>>3)&4095,v&7])
  for(const w of s.worms){
  if(typeof w.path[0]!=='number')continue
  const raw=w as unknown as {length:number,tail:number,path:number[]}
@@ -11,7 +11,7 @@ export function unpack(s:Frame){
  for(let i=0;i<raw.length;i++){
  const j=Math.floor(i/3),a=knots[j],b=knots[j+1]??point(raw.tail)
  const u=(i%3)/Math.max(1,Math.min(3,raw.length-1-j*3))
- path.push([wrap(a[0]+delta(b[0]-a[0])*u),wrap(a[1]+delta(b[1]-a[1])*u)])
+ path.push([a[0]+(b[0]-a[0])*u,a[1]+(b[1]-a[1])*u])
  }
  w.path=path
  }
@@ -89,7 +89,7 @@ export function renderer(canvas:HTMLCanvasElement,input:Input){
  x=velocity[0]*dt;y=velocity[1]*dt
  }
  error[0]-=x;error[1]-=y
- for(const p of w.path){p[0]=wrap(p[0]+x);p[1]=wrap(p[1]+y)}
+ for(const p of w.path){p[0]=bound(p[0]+x,26);p[1]=bound(p[1]+y,26)}
  }
  advance(w,dt)
  }
@@ -99,14 +99,25 @@ export function renderer(canvas:HTMLCanvasElement,input:Input){
  const X=W/2,Y=H/2
  c.save();c.translate(X,Y);c.scale(zoom,zoom)
  const rx=X/zoom,ry=Y/zoom
- const project=(p:Point):Point=>[delta(p[0]-focus[0]),delta(p[1]-focus[1])]
- for(let j=-1;j<=1;j++)for(let k=-1;k<=1;k++){
- const x=j*size-focus[0],y=k*size-focus[1]
- if(x>rx||x+size< -rx||y>ry||y+size< -ry)continue
- if(forest.naturalWidth)c.drawImage(forest,x,y,size+1,size+1)
+ const project=(p:Point):Point=>[p[0]-focus[0],p[1]-focus[1]]
+ const left=-focus[0],top=-focus[1]
+ if(forest.naturalWidth)c.drawImage(forest,left,top,size,size)
+ const edge=Math.min(-left,-top,size+left,size+top)
+ if(edge<=Math.max(rx,ry)+36){
+ c.save()
+ const near=edge<140
+ c.strokeStyle=near?'#ff734e':'#32e1ff'
+ c.lineWidth=12;c.shadowColor=c.strokeStyle;c.shadowBlur=16
+ c.strokeRect(left,top,size,size)
+ c.shadowBlur=0;c.lineWidth=3;c.strokeStyle=near?'#ffed93':'#ccffff'
+ c.strokeRect(left+4,top+4,size-8,size-8)
+ c.setLineDash([16,14]);c.lineDashOffset=-t*.04
+ c.strokeRect(left-12,top-12,size+24,size+24)
+ c.restore()
  }
- for(let a=0;a<320;a++){
- const [x,y]=project([a*137.73,a*a*91.3]);if(Math.abs(x)<rx&&Math.abs(y)<ry)circle(x,y,1.2+Math.sin(t*.002+a)*.7,'#c6bcff66')
+ for(let a=0;a<760;a++){
+ const x=a*137.73%size+left,y=a*a*91.3%size+top
+ if(Math.abs(x)<rx&&Math.abs(y)<ry)circle(x,y,1.2+Math.sin(t*.002+a)*.7,'#c6bcff66')
  }
  c.textAlign='center';c.textBaseline='middle';c.fillStyle='#fff';c.direction='ltr'
  for(const [a,b,n] of world.food){
@@ -157,6 +168,7 @@ export function renderer(canvas:HTMLCanvasElement,input:Input){
  }
  c.shadowBlur=0
  const [x,y]=project(path[0])
+ if(Math.abs(x)>rx+140||Math.abs(y)>ry+70){c.restore();return}
  c.translate(x,y)
  if(w.shield>0){circle(0,0,r+12,'#55eeff29');ring(0,0,r+12+Math.sin(t/98)*2,'#97f9ff')}
  if(w===self&&input.angle!=null){
@@ -210,32 +222,35 @@ export function renderer(canvas:HTMLCanvasElement,input:Input){
  ;ring(mx,my,r,'#68ffe5bb',1.6)
  ring(mx,my,r*.55,'#82dffa40',1)
  c.beginPath();c.moveTo(mx-r,my);c.lineTo(mx+r,my);c.moveTo(mx,my-r);c.lineTo(mx,my+r);c.stroke()
- const scale=(r-5)*Math.SQRT2/size
- for(const [x,y,n] of world.food)if(n===6)circle(mx+delta(x-focus[0])*scale,my+delta(y-focus[1])*scale,1.3,'#ffd864')
+ // Fixed map coordinates keep distant corners and all players inside the radar.
+ const half=(r-5)/Math.SQRT2,scale=2*half/size
+ const mapX=(x:number)=>mx-half+x*scale,mapY=(y:number)=>my-half+y*scale
+ c.strokeStyle='#9cffff99';c.lineWidth=1;c.strokeRect(mx-half,my-half,half*2,half*2)
+ for(const [x,y,n] of world.food)if(n===6)circle(mapX(x),mapY(y),1,'#ffd864')
  for(const [x,y,n] of world.food)if(n===7){
- const u=mx+delta(x-focus[0])*scale,v=my+delta(y-focus[1])*scale
+ const u=mapX(x),v=mapY(y)
  ring(u,v,6+1.3*Math.sin(t*.005),'#50cbffbb',1.5)
  circle(u,v,4.5,'#006aff');ring(u,v,4,'#a2faff',1)
  circle(u-1,v-1,1.5,'white')
  }
  for(const w of alive){
  if(w===self)continue
- const x=mx+delta(w.path[0][0]-focus[0])*scale,y=my+delta(w.path[0][1]-focus[1])*scale
+ const x=mapX(w.path[0][0]),y=mapY(w.path[0][1])
  if(w.bot){
  c.save();c.translate(x,y);c.rotate(Math.PI/4);c.fillStyle=colors[w.color];c.fillRect(-3,-3,6,6);c.strokeStyle='#fff';c.lineWidth=1;c.strokeRect(-3,-3,6,6);c.restore()
- }else{circle(x,y,4,colors[w.color]);ring(x,y,5,'#fff',1.5)}
+ }else{circle(x,y,2.7,colors[w.color]);ring(x,y,3,'#fff',.8)}
  if(w===leader)ring(x,y,7+Math.sin(t*.006),'#ffd361',1.4)
  }
  if(world.trail&&!self.dead){
- const [x,y]=project(world.trail.points[0])
- const u=mx+x*scale,v=my+y*scale
+ const [x,y]=world.trail.points[0]
+ const u=mapX(x),v=mapY(y)
  for(const p of world.trail.points){
- const [a,b]=project(p);circle(mx+a*scale,my+b*scale,1.8,'#ffbf37')
+ const [a,b]=p;circle(mapX(a),mapY(b),1.8,'#ffbf37')
  }
  ring(u,v,8+Math.sin(t*.006)*2,'#ffe665',2)
  c.save();c.fillStyle='#fff584';c.font='bold 16px Arial';c.textAlign='center';c.textBaseline='middle';c.fillText('✦',u,v);c.restore()
  }
- c.save();c.translate(mx,my);c.rotate(self.angle);c.beginPath();c.moveTo(8,0);c.lineTo(-5,-5);c.lineTo(-3,0);c.lineTo(-5,5);c.closePath();c.fillStyle='white';c.fill();c.restore()
+ c.save();c.translate(mapX(focus[0]),mapY(focus[1]));c.rotate(self.angle);c.beginPath();c.moveTo(8,0);c.lineTo(-5,-5);c.lineTo(-3,0);c.lineTo(-5,5);c.closePath();c.strokeStyle='#080626';c.lineWidth=3;c.stroke();c.fillStyle='white';c.fill();c.restore()
  if(input.stick.length){const [x,y,u,v]=input.stick;circle(x,y,48,'#ffffff22');ring(x,y,48,'#ffffff99');circle(u,v,19,'#ffffffc9')}
  }
  raf=requestAnimationFrame(animate)
@@ -263,7 +278,7 @@ export function renderer(canvas:HTMLCanvasElement,input:Input){
  advance(w,Math.min(20,ms))
  }
  if(!old||old.dead)continue
- const dx=delta(w.path[0][0]-old.path[0][0]),dy=delta(w.path[0][1]-old.path[0][1])
+ const dx=w.path[0][0]-old.path[0][0],dy=w.path[0][1]-old.path[0][1]
  if(now-since>6000){velocity.fill(0);continue}
  corrections.set(w.id,[dx,dy])
  if(w===me){
@@ -276,8 +291,8 @@ export function renderer(canvas:HTMLCanvasElement,input:Input){
  const n=Math.min(old.path.length,w.path.length)
  for(let j=0;j<n;j++){
  const p=w.path[j],q=old.path[j],a=Math.min(.42,j*.055)
- p[0]=wrap(q[0]+delta(p[0]-dx-q[0])*a)
- p[1]=wrap(q[1]+delta(p[1]-dy-q[1])*a)
+ p[0]=bound(q[0]+(p[0]-dx-q[0])*a,26)
+ p[1]=bound(q[1]+(p[1]-dy-q[1])*a,26)
  }
 
  }

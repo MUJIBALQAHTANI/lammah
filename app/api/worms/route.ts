@@ -1,5 +1,5 @@
 import {createHash} from "node:crypto"
-import {colors,seed,simulate,spawn,World,stock,dragons,owners} from '../../worms/engine'
+import {capacity,colors,seed,simulate,spawn,World,stock,dragons,owners} from '../../worms/engine'
 const respond=(data:any,status=200)=>({data,status})
 function snapshot(s:World,id:string,compact:boolean,blue=false){
  const self=s.worms.find(w=>w.id===id)
@@ -8,11 +8,11 @@ function snapshot(s:World,id:string,compact:boolean,blue=false){
  const worms=s.worms.filter(o=>!o.dead||o.id===id)
  if(!compact)return respond({id,trail,at:s.at,food:s.food,worms})
  // Keep the head and tail exact. Sample the body at 24-unit intervals for display only.
- return respond({id,trail,at:s.at,age:Math.max(0,Date.now()-s.at),food:s.food.map(([x,y,n])=>(x*2048+y)*8+(n===7&&!blue?6:n)),worms:worms.map(w=>{
+ return respond({id,trail,at:s.at,age:Math.max(0,Date.now()-s.at),food:s.food.map(([x,y,n])=>(x*4096+y)*8+(n===7&&!blue?6:n)),worms:worms.map(w=>{
  const path:number[]=[]
- for(let j=0;j<w.path.length;j+=3)path.push(Math.round(w.path[j][0])*2048+Math.round(w.path[j][1]))
+ for(let j=0;j<w.path.length;j+=3)path.push(Math.round(w.path[j][0])*4096+Math.round(w.path[j][1]))
  const end=w.path[w.path.length-1]
- return {...w,seen:undefined,angle:+w.angle.toFixed(3),aim:+w.aim.toFixed(3),length:w.path.length,path,tail:Math.round(end[0])*2048+Math.round(end[1])}
+ return {...w,seen:undefined,angle:+w.angle.toFixed(3),aim:+w.aim.toFixed(3),length:w.path.length,path,tail:Math.round(end[0])*4096+Math.round(end[1])}
  })})
 }
 // Single-process authoritative arena. No await between simulation and snapshot.
@@ -20,6 +20,7 @@ let arena:World|undefined
 const orders=new Map<string,number>()
 export function dispatch(b:any){
  if(!b||typeof b.token!=='string'||!/^[-a-f0-9]{36}$/.test(b.token)||!['join','move','leave'].includes(b.op))return respond({},400)
+ if(b.compact&&b.map!==2&&b.op!=='leave')return respond({error:'تحدّثت الخريطة، حدّث الصفحة للدخول'},409)
  const id=createHash('sha256').update('worm:'+b.token).digest('hex').slice(0,24)
  const now=Date.now(),s=arena??=seed(now)
  const move=b.op==='move',seq=Number.isSafeInteger(b.seq)?b.seq:0
@@ -33,7 +34,7 @@ export function dispatch(b:any){
  const name=typeof b.name==='string'?b.name.trim().replace(/ +/g,' '):''
  if(!/^[\p{L}\p{M}\p{N} ]{1,16}$/u.test(name)||!/[\p{L}\p{N}]/u.test(name)||!Number.isInteger(b.pic)||b.pic<0||b.pic>15||!Number.isInteger(b.color)||!colors[b.color])return respond({error:'اكتب اسمًا بحروف أو أرقام واختر شخصيتك'},400)
  if(dragons.includes(name)||s.worms.some(o=>!o.dead&&o.name===name))return respond({error:'الاسم مستخدم، اختر اسمًا آخر'},409)
- if(s.worms.filter(o=>!o.bot&&!o.dead).length>=8)return respond({error:'الساحة ممتلئة، جرّب بعد قليل'},409)
+ if(s.worms.filter(o=>!o.bot&&!o.dead).length>=capacity)return respond({error:'الساحة ممتلئة (٢٠ لاعبًا)، جرّب بعد قليل'},409)
  s.worms=s.worms.filter(o=>o.id!==id)
  w=spawn(s,id,name,b.pic,b.color)
  if(typeof b.recovery==='string'&&/^[-a-f0-9]{36}$/.test(b.recovery)){
