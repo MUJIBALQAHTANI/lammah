@@ -10,6 +10,20 @@ export default function Gate(){
  const [chosen,choose]=useState('')
  const audio=useRef<AudioContext|null>(null)
  const navigating=useRef(false)
+ const welcome=useRef<HTMLAudioElement|null>(null)
+ const greeted=useRef(false)
+ function greet(){
+  const clip=welcome.current
+  if(!clip||greeted.current||!clip.paused||clip.error)return
+  void clip.play().catch(()=>{/* Retry on the first user gesture. */})
+ }
+ useEffect(()=>{
+  const clip=new Audio('/lammah/fx/welcome.mp3')
+  welcome.current=clip
+  clip.onplaying=()=>{greeted.current=true}
+  if(localStorage.gateMute!=='1')greet()
+  return ()=>{clip.pause();welcome.current=null}
+ },[])
  useEffect(()=>{
   function reset(){navigating.current=false;choose('')}
   window.addEventListener('pageshow',reset)
@@ -33,10 +47,15 @@ export default function Gate(){
    })
   }catch{/* Navigation still works on devices without audio. */}
  }
- return <div className="throne" dir="rtl">
+ return <div className="throne" dir="rtl" onClickCapture={e=>{
+  if(!mute&&!(e.target as Element).closest('.gateSound'))greet()
+ }}>
   <div className="sky" aria-hidden="true">{Array.from({length:54},(_,i)=><i key={i} style={{left:(i*37.7)%100+'%',top:(i*i*17.1)%100+'%',animationDelay:-i*.39+'s'}}/>)}</div>
   <button className="gateSound" aria-label={mute?'تشغيل صوت القائمة':'كتم صوت القائمة'} aria-pressed={!mute} onClick={()=>{
-   if(mute)chime([523,784])
+   if(mute){
+    if(greeted.current)chime([523,784])
+    else greet()
+   }else welcome.current?.pause()
    localStorage.gateMute=mute?'0':'1';setMute(!mute)
   }}><svg width="24" height="24" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2" strokeLinecap="round" fill="none"><path d="M3 9h4l5-4v14l-5-4H3Z" fill="currentColor"/>{mute?<path d="m16 10 5 5m0-5-5 5"/>:<path d="M16 9q3 3 0 6M19 5q6 7 0 14"/>}</svg></button>
   <div className="gateLogo">
@@ -52,7 +71,16 @@ export default function Gate(){
     navigating.current=true;choose(g.id)
     const href=e.currentTarget.href
     if(!mute)chime(g.notes)
-    window.setTimeout(()=>location.assign(href),mute?100:380)
+    const clip=welcome.current
+    const started=performance.now()
+    function enter(){
+     if(!mute&&clip&&!clip.paused&&!clip.ended&&performance.now()-started<2200){
+      window.setTimeout(enter,60)
+      return
+     }
+     location.assign(href)
+    }
+    window.setTimeout(enter,mute?100:380)
    }}>
     <div className="gateArt"/>
     <div className="gateCaption"><span>{g.name}</span><b aria-hidden="true">◀</b></div>
