@@ -199,8 +199,8 @@ export default function Worms(){
  if(e.pointerType==='mouse'){steer(e);control.current.boost=true}else{pointer.current=e.pointerId;control.current.stick=[e.clientX,e.clientY,e.clientX,e.clientY]}
  }} onPointerUp={release} onPointerCancel={release} onLostPointerCapture={release}/>
  {!live&&!lost&&<div className="wSetup">
- <div className="wBar"><a href="/lammah/">حجرة ورقة مقص</a><b>لَمّة ✦</b>{audioButton}</div>
- <div className="wBanner"><div><b>ساحة</b><h1>الديدان</h1><span>سباق بلا نهاية</span></div></div>
+ <div className="wBar"><a href="/lammah/">‹ الألعاب</a><b>عرش التحدّي</b>{audioButton}</div>
+ <div className="wBanner"><div><b>ساحة</b><h1>التنين</h1><span>سباق بلا نهاية</span></div></div>
  <div className="dragonStrip">{dragons.map((name,i)=><div key={name}><Badge i={i}/><span>{name}<small>{'خصمك الذكي'}</small></span></div>)}</div>
  <div className="wBox">
  <div className="previewW" style={{color:colors[color]}}>{Array.from({length:7},(_,i)=><i key={i} style={{...pattern(skinColors.indexOf(color)),animationDelay:i*-.16+'s'}}/>)}<Portrait n={pic}/></div>

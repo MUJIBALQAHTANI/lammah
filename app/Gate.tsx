@@ -1,0 +1,63 @@
+import {useEffect,useRef,useState} from 'react'
+import './gate.css'
+
+const games=[
+ {id:'duel',name:'حجرة ورقة مقص',notes:[392,523,784]},
+ {id:'worms',name:'ساحة التنين',notes:[247,370,494,740]}
+]
+export default function Gate(){
+ const [mute,setMute]=useState(()=>localStorage.gateMute==='1')
+ const [chosen,choose]=useState('')
+ const audio=useRef<AudioContext|null>(null)
+ const navigating=useRef(false)
+ useEffect(()=>{
+  function reset(){navigating.current=false;choose('')}
+  window.addEventListener('pageshow',reset)
+  return ()=>window.removeEventListener('pageshow',reset)
+ },[])
+ function chime(notes:number[]){
+  try{
+   const ctx=audio.current??=new AudioContext()
+   void ctx.resume()
+   notes.forEach((freq,i)=>{
+    const start=ctx.currentTime+i*.062
+    const osc=ctx.createOscillator(),gain=ctx.createGain()
+    osc.type=i?'sine':'triangle'
+    osc.frequency.setValueAtTime(freq*.94,start)
+    osc.frequency.exponentialRampToValueAtTime(freq,start+.022)
+    gain.gain.setValueAtTime(.0001,start)
+    gain.gain.exponentialRampToValueAtTime(.105,start+.01)
+    gain.gain.exponentialRampToValueAtTime(.0001,start+.23)
+    osc.connect(gain).connect(ctx.destination)
+    osc.start(start);osc.stop(start+.24)
+   })
+  }catch{/* Navigation still works on devices without audio. */}
+ }
+ return <div className="throne" dir="rtl">
+  <div className="sky" aria-hidden="true">{Array.from({length:54},(_,i)=><i key={i} style={{left:(i*37.7)%100+'%',top:(i*i*17.1)%100+'%',animationDelay:-i*.39+'s'}}/>)}</div>
+  <button className="gateSound" aria-label={mute?'تشغيل صوت القائمة':'كتم صوت القائمة'} aria-pressed={!mute} onClick={()=>{
+   if(mute)chime([523,784])
+   localStorage.gateMute=mute?'0':'1';setMute(!mute)
+  }}><svg width="24" height="24" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2" strokeLinecap="round" fill="none"><path d="M3 9h4l5-4v14l-5-4H3Z" fill="currentColor"/>{mute?<path d="m16 10 5 5m0-5-5 5"/>:<path d="M16 9q3 3 0 6M19 5q6 7 0 14"/>}</svg></button>
+  <div className="gateLogo">
+   <svg viewBox="0 0 100 54" aria-hidden="true"><defs><linearGradient id="metal" x2="0" y2="1"><stop stopColor="#fffac8"/><stop offset="1" stopColor="#f5981b"/></linearGradient></defs><path fill="url(#metal)" d="m7 12 26 14L50 2l17 24 26-14-11 30H18ZM19 46h62v5H19Z"/><path fill="#7c38cd" d="m50 16 8 12-8 10-8-10Z"/></svg>
+   <h1>عرش التحدّي</h1>
+   <div>اختر لعبتك</div>
+  </div>
+  <nav aria-label="الألعاب" className="gameGates">
+   {games.map(g=><a key={g.id} href={'/lammah/'+g.id+'/'} className={'gate gate-'+g.id+(chosen===g.id?' opening':'')} onClick={e=>{
+    if(e.metaKey||e.ctrlKey||e.shiftKey||e.altKey)return
+    e.preventDefault()
+    if(navigating.current)return
+    navigating.current=true;choose(g.id)
+    const href=e.currentTarget.href
+    if(!mute)chime(g.notes)
+    window.setTimeout(()=>location.assign(href),mute?100:380)
+   }}>
+    <div className="gateArt"/>
+    <div className="gateCaption"><span>{g.name}</span><b aria-hidden="true">◀</b></div>
+   </a>)}
+  </nav>
+  <div className="signature">✦　 ألعاب معجب 　✦</div>
+ </div>
+}

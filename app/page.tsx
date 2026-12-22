@@ -32,7 +32,7 @@ export default function Page(){
  if(Number.isInteger(saved)&&saved>=0&&saved<16)pickAvatar(saved)
  for(const src of ['/lammah/avatars.jpg','/lammah/stadium.jpg','/lammah/champion.jpg']){const img=new Image();img.src=src}
  const k=location.hash.match(/^#leader=([0-9a-f]{64})$/)
- if(k){sessionStorage.setItem('host',k[1]);history.replaceState(null,'','/lammah/')}
+ if(k){sessionStorage.setItem('host',k[1]);history.replaceState(null,'','/lammah/duel/')}
  leader.current=sessionStorage.getItem('host')||''
  token.current=localStorage.getItem('playerId')||crypto.randomUUID()
  localStorage.setItem('playerId',token.current)
@@ -54,8 +54,8 @@ export default function Page(){
  const title=!g?'جارٍ الاتصال…':done?g.result<2?'فاز '+g.seats[g.result]?.name:g.result===2?'تعادل!':'خسر الاثنان':live?left+' ث':'حجرة ورقة مقص'
  const caption=done?g?.seats.some(s=>s?.pick===-1)?'انتهى الوقت':'كُشفت الحركات':live?me?.chosen?'تم تثبيت اختيارك':me?'اختر الآن':'الوقت المتبقي':full?'بانتظار إشارة الليدر':'لاعبان  •  ١٠ ثوانٍ'
  async function copy(url:string){try{await navigator.clipboard.writeText(url);tell('تم نسخ الرابط')}catch{prompt('انسخ الرابط',url)}}
- return <main><header><strong>لَمّـة <i>✦</i></strong><div>{g&&<Effects winner={done&&g.result<2?g.seats[g.result]?.name||'':''} round={g.round} result={g.result} live={live} left={left} chosen={!!me?.chosen}/>}<span className="mode">{g?.admin?'♛ الليدر':me?'لاعب':full?'مشاهد':'زائر'}</span><button onClick={()=>copy(location.origin+'/lammah/')}>نسخ رابط الجمهور</button></div></header>
- <a className="wormLink" href="/lammah/worms/">🐛 ساحة الديدان <span>العب الآن</span></a>
+ return <main><header><strong><a className="gateBack" href="/lammah/">‹ الألعاب</a></strong><div>{g&&<Effects winner={done&&g.result<2?g.seats[g.result]?.name||'':''} round={g.round} result={g.result} live={live} left={left} chosen={!!me?.chosen}/>}<span className="mode">{g?.admin?'♛ الليدر':me?'لاعب':full?'مشاهد':'زائر'}</span><button onClick={()=>copy(location.origin+'/lammah/')}>نسخ رابط الجمهور</button></div></header>
+ <a className="wormLink" href="/lammah/worms/">🐉 ساحة التنين <span>العب الآن</span></a>
  <section className={'hero '+(live?'combat':done&&g.result<2?'crown':'')+(live&&left<=3?' urgent':'')}>
  {done&&g.result<2&&<Sparks key={g.round} win/>}
  {live&&<div className="fuse" style={{transform:'scaleX('+left/10+')'}}/>}

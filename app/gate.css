@@ -1,0 +1,39 @@
+@font-face{font-family:Lalezar;src:url(/lammah/title.woff2) format("woff2");font-display:swap}
+.gateBack{font:normal clamp(18px,4vw,27px) Lalezar,Arial;color:#ffdf81;text-decoration:none;white-space:nowrap}
+.throne{isolation:isolate;position:relative;overflow:hidden;min-height:100svh;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:max(22px,env(safe-area-inset-top)) 12px max(20px,env(safe-area-inset-bottom));background:radial-gradient(ellipse at 50% -20%,#65359e88,transparent 58%),radial-gradient(ellipse at 80% 52%,#7e24414d,transparent 45%),radial-gradient(ellipse at 15% 60%,#004f8555,transparent 49%),#09081f;gap:clamp(20px,4vh,46px)}
+.sky,.sky i,.gateArt,.gate:after{position:absolute;pointer-events:none}
+.sky{inset:0;z-index:-1}
+.sky i{background:#ffedc3;width:3px;height:3px;border-radius:50%;box-shadow:0 0 9px #c692ff;animation:twink 3s ease-in-out infinite alternate}
+.sky i:nth-child(4n){width:6px;height:6px;clip-path:polygon(50% 0,65% 36%,100% 50%,65% 65%,50% 100%,35% 65%,0 50%,35% 36%)}
+@keyframes twink{from{opacity:.2}to{opacity:.95;transform:translateY(-10px)}}
+.gateSound{position:absolute;z-index:3;top:max(16px,env(safe-area-inset-top));left:max(16px,env(safe-area-inset-left));width:46px;height:46px;display:grid;place-items:center;padding:0;border-radius:50%;background:#201d45;border:1px solid #d8c3ff66;color:#ffecaf}
+.gateLogo{text-align:center;color:#f7ecff}
+.gateLogo svg{width:clamp(66px,10vh,112px);display:block;margin:auto;filter:drop-shadow(0 0 15px #ff9d2666)}
+.gateLogo h1{font:400 clamp(62px,min(10vw,12svh),120px)/1.18 Lalezar,Arial;margin:0;background:linear-gradient(#fffddd 18%,#ffe386 50%,#ffa121 85%);background-clip:text;color:transparent;filter:drop-shadow(0 4px #8c391c) drop-shadow(0 8px 15px #0006)}
+.gateLogo div{display:flex;align-items:center;justify-content:center;gap:16px;font-size:19px}
+.gateLogo div:before,.gateLogo div:after{content:'';width:70px;height:1px;background:linear-gradient(90deg,transparent,#ffc260)}
+.gateLogo div:after{transform:scaleX(-1)}
+.gameGates{display:flex;gap:clamp(22px,4vw,54px)}
+.gate{--light:#ffc067;--aura:#ff513b;--pos:100%;position:relative;display:block;overflow:hidden;border:3px solid var(--light);border-radius:10%;width:min(41vw,51svh,445px);aspect-ratio:1/1.08;background:#18102b;box-shadow:0 6px 0 #241132,0 10px 0 color-mix(in srgb,var(--aura) 50%,#130724),0 14px 55px color-mix(in srgb,var(--aura) 26%,transparent);transition:transform .24s,filter .24s;touch-action:manipulation}
+.gate-worms{--light:#6cfff1;--aura:#008eff;--pos:0%}
+.gateArt{inset:0 0 auto;aspect-ratio:1;background:url(/lammah/gates.jpg) var(--pos) center/200% 100%;transition:transform .45s}
+.gate:after{content:'';inset:0;border-radius:inherit;box-shadow:inset 0 0 16px #ffffff4d}
+.gateCaption{position:absolute;inset:auto 0 0;display:flex;justify-content:space-between;align-items:center;padding:16% 7% 4%;background:linear-gradient(transparent,#0b0824ee 62%);color:#fff;font:400 min(4vw,5svh,43px)/1.25 Lalezar,Arial}
+.gateCaption b{display:grid;place-items:center;font:700 .5em Arial;border-radius:50%;width:2.1em;aspect-ratio:1;background:var(--light);color:#161035}
+.gate:focus-visible{outline:4px solid white;outline-offset:7px}
+@media(hover:hover){.gate:hover{transform:translateY(-7px);filter:brightness(1.1)}.gate:hover .gateArt{transform:scale(1.05)}}
+.gate.opening{transform:scale(.95);filter:brightness(1.45)}
+.signature{font-size:14px;color:#c6b6e5;margin-top:6px}
+@media(max-aspect-ratio:4/5){
+.throne{gap:clamp(16px,2.7svh,28px)}
+.gameGates{flex-direction:column;gap:clamp(19px,3svh,30px)}
+.gate{width:min(79vw,34svh,380px);aspect-ratio:1.08}
+.gateArt{top:-4%}
+.gateCaption{padding:14% 6% 3%;font-size:min(8vw,3.7svh,38px)}
+.gateCaption span{text-shadow:0 2px 7px #080824}
+.gateLogo h1{font-size:clamp(47px,7svh,80px)}
+.gateLogo svg{width:7svh}
+.gateLogo div{font-size:16px}
+}
+@media(max-height:520px) and (orientation:landscape){.signature{display:none}.gateLogo svg{width:42px}.gateLogo h1{font-size:12svh}.gateLogo div{font-size:14px}.throne{gap:12px;padding:10px}.gateCaption{font-size:5.8svh}}
+@media(prefers-reduced-motion:reduce){.throne *{animation:none!important;transition:none!important}}
