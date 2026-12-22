@@ -24,16 +24,24 @@
 @media(hover:hover){.gate:hover{transform:translateY(-7px);filter:brightness(1.1)}.gate:hover .gateArt{transform:scale(1.05)}}
 .gate.opening{transform:scale(.95);filter:brightness(1.45)}
 .signature{font-size:14px;color:#c6b6e5;margin-top:6px}
-@media(max-aspect-ratio:4/5){
-.throne{gap:clamp(16px,2.7svh,28px)}
-.gameGates{flex-direction:column;gap:clamp(19px,3svh,30px)}
-.gate{width:min(79vw,34svh,380px);aspect-ratio:1.08}
-.gateArt{top:-4%}
-.gateCaption{padding:14% 6% 3%;font-size:min(8vw,3.7svh,38px)}
-.gateCaption span{text-shadow:0 2px 7px #080824}
-.gateLogo h1{font-size:clamp(47px,7svh,80px)}
-.gateLogo svg{width:7svh}
-.gateLogo div{font-size:16px}
+.gateCaption span{white-space:nowrap;text-shadow:0 2px 7px #080824}
+.throne{padding-inline:max(12px,env(safe-area-inset-left),env(safe-area-inset-right))}
+@media(max-width:900px) and (orientation:portrait){
+.gameGates{gap:3vw}
+.gate{width:45vw;border-width:clamp(2px,.35vw,3px)}
+.gateCaption{padding:17% 5% 4%;font-size:4.7vw}
+.gateLogo h1{font-size:14vw}
+.gateLogo svg{width:clamp(52px,13vw,92px)}
+.gateLogo div{font-size:clamp(15px,3vw,19px)}
 }
-@media(max-height:520px) and (orientation:landscape){.signature{display:none}.gateLogo svg{width:42px}.gateLogo h1{font-size:12svh}.gateLogo div{font-size:14px}.throne{gap:12px;padding:10px}.gateCaption{font-size:5.8svh}}
+@media(max-height:660px){
+.throne{gap:3.5svh;padding-block:2svh}
+.gateLogo svg{width:9svh}
+.gateLogo h1{font-size:min(12svh,13vw)}
+.gateLogo div{font-size:clamp(11px,3svh,16px)}
+.gate{width:min(43vw,49svh);border-width:2px}
+.gameGates{gap:min(4vw,5svh)}
+.gateCaption{font-size:min(4.5vw,5svh)}
+.signature{font-size:clamp(10px,2.6svh,14px)}
+}
 @media(prefers-reduced-motion:reduce){.throne *{animation:none!important;transition:none!important}}
