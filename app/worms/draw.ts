@@ -20,6 +20,7 @@ export function unpack(s:Frame){
 function bitmap(path:string){const i=new Image();i.src=path;return i}
 export function renderer(canvas:HTMLCanvasElement,input:Input){
  const c=canvas.getContext('2d')!,dragonArt=bitmap('/lammah/dragons.jpg'),forest=bitmap('/lammah/woods.jpg'),faces=bitmap('/lammah/arab.jpg'),scales=bitmap('/lammah/scales.jpg')
+ let confirmedScore=0
  let world:Frame|undefined,raf=0,last=0,since=0,focus:Point=[0,0],bonus=0,pop=0
  const bursts:{x:number,y:number,t:number,color:string}[]=[]
  const drops=['🍓','🍇','🍋','🥝','🍉','🍒','⭐','💎']
@@ -27,7 +28,7 @@ export function renderer(canvas:HTMLCanvasElement,input:Input){
  const corrections=new Map<string,Point>()
  const velocity:Point=[0,0]
  const history:{time:number,angle:number|null,boost:boolean}[]=[]
- let zoom=0
+ let zoom=0,radarY=0,radarX=0,layoutW=0,layoutH=0
  const fruit=drops.map((icon,i)=>{
  const el=document.createElement('canvas');el.width=el.height=112
  const g=el.getContext('2d')!
@@ -72,7 +73,7 @@ export function renderer(canvas:HTMLCanvasElement,input:Input){
  history.push({time:t,angle:input.angle,boost:input.boost})
  while(history.length>1&&history[1].time<t-1800)history.shift()
  if(t-since<6000)for(const w of world.worms){
- if(w===self){w.aim=input.angle??w.aim;w.boost=input.boost&&w.energy>3}
+ if(w===self){w.aim=input.angle??w.aim;w.boost=input.boost&&w.score>0}
  if(w.dead)continue
  const error=corrections.get(w.id)
  if(error){
@@ -191,7 +192,15 @@ export function renderer(canvas:HTMLCanvasElement,input:Input){
  c.font='bold 24px Arial';c.fillStyle='#ffdc69';c.fillText('+'+bonus,0,-48-f*55);c.globalAlpha=1
  }
  c.restore()
- const r=Math.min(54,W*.12,H*.09),mx=W-r-16,my=H-r-110
+ if(!radarY||W!==layoutW||H!==layoutH){
+ const turbo=canvas.parentElement?.querySelector<HTMLElement>('.turbo')
+ if(turbo){
+ layoutW=W;layoutH=H
+ radarX=turbo.offsetLeft+turbo.offsetWidth/2
+ radarY=turbo.offsetTop-14
+ }
+ }
+ const r=Math.min(54,W*.12,H*.09),mx=radarX||W-r-16,my=(radarY||H-145)-r
  c.save();c.translate(mx,my);c.rotate(t*.0015)
  const glow=c.createRadialGradient(0,0,0,0,0,r)
  glow.addColorStop(0,'#114451ef');glow.addColorStop(1,'#070c26ef')
@@ -233,7 +242,8 @@ export function renderer(canvas:HTMLCanvasElement,input:Input){
  return {destroy:()=>cancelAnimationFrame(raf),set:(s:Frame,rtt=0)=>{
  const now=performance.now(),prev=world?.worms.find(w=>w.id===s.id),me=s.worms.find(w=>w.id===s.id)
  for(const w of world?.worms||[])if(!w.dead&&!s.worms.some(v=>v.id===w.id&&!v.dead))bursts.push({x:w.path[0][0],y:w.path[0][1],t:now,color:colors[w.color]})
- if(prev&&me&&me.score>prev.score){bonus=me.score-prev.score;pop=now}
+ if(prev&&me&&me.score>confirmedScore){bonus=me.score-confirmedScore;pop=now}
+ confirmedScore=me?.score??0
  corrections.clear()
  for(const w of s.worms){
  const old=world?.worms.find(o=>o.id===w.id)
@@ -247,7 +257,7 @@ export function renderer(canvas:HTMLCanvasElement,input:Input){
  const command=history[cursor]
  if(command.time<=now-ms){
  w.aim=command.angle??w.aim
- w.boost=command.boost&&w.energy>3
+ w.boost=command.boost&&w.score>0
  }
  }
  advance(w,Math.min(20,ms))

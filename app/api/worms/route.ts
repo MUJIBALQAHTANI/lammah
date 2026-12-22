@@ -48,7 +48,7 @@ export function dispatch(b:any){
  if(move&&!w.dead&&seq>=(orders.get(id)??0)){
  orders.set(id,seq);w.seen=now
  if(Number.isFinite(b.angle)&&Math.abs(b.angle)<=Math.PI)w.aim=b.angle
- w.boost=b.boost===true&&w.energy>2
+ w.boost=b.boost===true&&w.score>0
  }
  stock(s)
  return snapshot(s,id,b.compact,b.blue)

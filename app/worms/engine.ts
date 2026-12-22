@@ -2,7 +2,7 @@ export const size=1800, step=40
 export const colors=['#32f7da','#ff568d','#ffbd30','#9580ff','#44bfff','#adfb42','#ff7145','#e977fe','#f5faff','#24e87a']
 export type Point=[number,number]
 export type Food=[number,number,number]
-export type Worm={id:string,name:string,pic:number,color:number,path:Point[],angle:number,aim:number,score:number,shield:number,dead:string,bot:boolean,boost:boolean,energy:number,kills:number,seen:number}
+export type Worm={id:string,name:string,pic:number,color:number,path:Point[],angle:number,aim:number,score:number,shield:number,dead:string,bot:boolean,boost:boolean,energy:number,bodyLimit?:number,kills:number,seen:number}
 export const skinColors=[6,4,3,0,1,2]
 export type Trail={score:number,points:Point[],at:number}
 export const owners=new WeakMap<Worm,string>()
@@ -41,15 +41,34 @@ function fill(s:World){
  blue.push(best);s.food.push([...best,7])
  }
  while(s.food.length<168)s.food.push([rnd(),rnd(),Math.random()<.055?6:Math.floor(Math.random()*6)])}
+// energy is the remaining percentage of the current point, not a regenerating tank.
+export const boostPointMs=500
+const targetLength=(w:Worm)=>w.bodyLimit??Math.min(260,17+w.score*2)
+export function gain(w:Worm,points:number){
+ if(w.bodyLimit!==undefined)w.bodyLimit=Math.min(260,w.bodyLimit+2*points)
+ w.score+=points
+}
 export function advance(w:Worm,ms:number){
  const d=w.aim-w.angle,turn=Math.atan2(Math.sin(d),Math.cos(d))
  w.angle+=Math.max(-.006*ms,Math.min(.006*ms,turn))
- const rush=w.boost&&w.energy>0
- w.energy=Math.min(100,Math.max(0,w.energy+ms*(rush?-.042:.013)))
- if(w.energy<=0)w.boost=false
- const length=ms*(rush?.265:.158),h=w.path[0]
+ let fastMs=0
+ if(w.boost&&w.score>0){
+  const remaining=(w.score-1)*boostPointMs+w.energy*boostPointMs/100
+  fastMs=Math.min(ms,remaining)
+  const left=Math.max(0,Math.round((remaining-fastMs)*1000)/1000)
+  const next=Math.ceil(left/boostPointMs)
+  const spent=w.score-next
+  if(spent>0){
+   w.bodyLimit=next?Math.max(17,targetLength(w)-spent*2):17
+   w.score=next
+  }
+  w.energy=next?(left-(next-1)*boostPointMs)*100/boostPointMs:100
+ }
+ if(!w.score)w.boost=false
+ const length=fastMs*.265+(ms-fastMs)*.158,h=w.path[0]
  const head:Point=[place(h[0]+Math.cos(w.angle)*length),place(h[1]+Math.sin(w.angle)*length)]
- const limit=Math.min(260,17+w.score*2)
+ const limit=targetLength(w)
+ if(w.path.length>limit)w.path.length=limit
  if(w.path.length<limit)w.path.push([...w.path[w.path.length-1]])
  w.path[0]=head
  let prev=head
@@ -68,7 +87,7 @@ export function recover(s:World,w:Worm){
  const trail=s.trails.get(owner)
  if(!trail||!trail.points.some(p=>distance(w.path[0],p)<(radius(w)+24)**2))return
  s.trails.delete(owner)
- w.score+=trail.score
+ gain(w,trail.score)
 }
 export function collisions(s:World){
  const alive=s.worms.filter(w=>!w.dead&&w.shield<=0)
@@ -95,6 +114,7 @@ export function tick(s:World){
  if(Math.floor(s.at/step)%3===0)think(s)
  for(const w of s.worms){
  if(w.dead)continue
+ if(!w.bot&&s.at-w.seen>600)w.boost=false
  w.shield=Math.max(0,w.shield-step)
  advance(w,step)
  }
@@ -103,7 +123,7 @@ export function tick(s:World){
  recover(s,w)
  for(let i=s.food.length-1;i>=0;i--){
  const f=s.food[i]
- if(distance(w.path[0], [f[0],f[1]])<(radius(w)+(f[2]===7?28:10))**2){w.score+=f[2]===7?15:f[2]===6?5:1;s.food.splice(i,1)}
+ if(distance(w.path[0], [f[0],f[1]])<(radius(w)+(f[2]===7?28:10))**2){gain(w,f[2]===7?15:f[2]===6?5:1);s.food.splice(i,1)}
  }}
  fill(s)
 }
@@ -165,6 +185,6 @@ export function think(s:World){
  }
  if(cost<best){best=cost;bot.aim=a}
  }
- bot.boost=hunt&&near>110&&near<340+level*240&&bot.energy>36-level*12&&best<.5&&Math.cos(bot.angle-bot.aim)>.82
+ bot.boost=hunt&&near>110&&near<340+level*240&&bot.score>2-level&&best<.5&&Math.cos(bot.angle-bot.aim)>.82
  }
 }

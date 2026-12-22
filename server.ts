@@ -86,7 +86,7 @@ sockets.on('connection',ws=>{
    }
    if(path==='worms'&&body.fast&&body.compact&&data.worms){
     data.fast=true
-    data.worms=data.worms.map((w:any)=>[w.id,w.name,w.pic,w.color,w.angle,w.aim,w.score,w.shield,w.dead,+w.bot,+w.boost,Math.round(w.energy),w.kills,w.length,w.tail,w.path])
+    data.worms=data.worms.map((w:any)=>[w.id,w.name,w.pic,w.color,w.angle,w.aim,w.score,w.shield,w.dead,+w.bot,+w.boost,Math.round(w.energy),w.kills,w.length,w.tail,w.path,w.bodyLimit])
    }
    if(ws.readyState===1)ws.send(JSON.stringify({id,status,data,cpu:Math.round((performance.now()-begin)*100)/100}))
    if(path==='game'&&data.seats&&!data.error&&body.op!=='sync'){

@@ -52,3 +52,56 @@ test('a second defeat carries unclaimed points to the newest trail',()=>{
  c.path=[[1000,300]];recover(s,c);assert.equal(c.score,0)
  c.path=[[15,300]];recover(s,c);assert.equal(c.score,1015)
 })
+
+import {gain,tick} from '../app/worms/engine.ts'
+
+test('empty tank stays empty, actual food unlocks boost, final point stops it',()=>{
+ const s=seed(0),w=spawn(s,'u','u',0,0)
+ s.worms=[w];w.angle=w.aim=0;w.path[0]=[200,200]
+ w.boost=true;advance(w,100)
+ assert.equal(w.path[0][0],215.8)
+ assert.equal(w.boost,false)
+ s.food=[[222,200,2]]
+ tick(s)
+ assert.equal(w.score,1)
+ w.boost=true
+ for(let i=0;i<12;i++)advance(w,40)
+ assert.equal(w.score,1)
+ assert.equal(w.path.length,19)
+ advance(w,40)
+ assert.equal(w.score,0)
+ assert.equal(w.path.length,17)
+ assert.equal(w.boost,false)
+ for(let i=0;i<500;i++)advance(w,40)
+ assert.equal(w.score,0)
+ gain(w,5);w.boost=true;advance(w,100)
+ assert.equal(w.boost,true)
+ assert.equal(w.energy,80)
+})
+
+test('repeated short presses cost the same, no refill when idle',()=>{
+ const w=spawn(seed(0),'u','u',0,0)
+ gain(w,15)
+ for(let j=0;j<40;j++)advance(w,40)
+ for(let j=0;j<10;j++){
+  w.boost=true;advance(w,100)
+  w.boost=false;advance(w,200)
+ }
+ assert.equal(w.score,13);assert.equal(w.path.length,43)
+})
+
+test('even a capped dragon shrinks, regrows by eating and cannot go negative',()=>{
+ const w=spawn(seed(0),'u','u',0,0)
+ gain(w,1000)
+ for(let i=0;i<260;i++)advance(w,40)
+ assert.equal(w.path.length,260)
+ w.boost=true
+ for(let i=0;i<25;i++)advance(w,40)
+ assert.equal(w.path.length,256)
+ assert.equal(w.score,998)
+ w.boost=false
+ for(let i=0;i<50;i++)advance(w,40)
+ assert.equal(w.path.length,256)
+ gain(w,1);advance(w,40);advance(w,40)
+ assert.equal(w.path.length,258)
+})

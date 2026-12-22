@@ -157,6 +157,7 @@ export default function Worms(){
  draw.current?.destroy();draw.current=renderer(canvas.current!,input);setMode('live');sound('launch');schedule()
  }
  if(previous.current&&w.kills>previous.current.kills)sound('roar')
+ if(!w.score)input.boost=false
  previous.current=w;setHero({...w});const sorted=s.worms.filter(p=>!p.dead).sort((a,b)=>b.score-a.score)
  sorted.forEach((o,i)=>{
  const before=board.findIndex(v=>v.id===o.id)
@@ -165,7 +166,7 @@ export default function Worms(){
  })
  board=sorted;setRank(sorted)
  if(!w.dead&&!timeout.current&&queue.size)nextCall()
- draw.current?.set(s,Math.min(elapsed*1.15,latency*.35+elapsed*.65))
+ draw.current?.set({...s,worms:s.worms.map(o=>({...o}))},Math.min(elapsed*1.15,latency*.35+elapsed*.65))
  if(w.score>Number(localStorage.wormBest||0)){record(w.score);localStorage.wormBest=String(w.score)}
  if(w.dead){stopVoice();ended=true;clearTimeout(timer.current);sound('hit');timer.current=window.setTimeout(()=>{if(id===session.current){setMode('lost');draw.current?.destroy()}},720);return}
  }catch{
@@ -196,7 +197,7 @@ export default function Worms(){
  return <div className="wormPage">
  <canvas className="field" ref={canvas} hidden={!live&&!lost} onContextMenu={e=>e.preventDefault()} onPointerMove={steer} onPointerDown={e=>{
  e.currentTarget.setPointerCapture(e.pointerId)
- if(e.pointerType==='mouse'){steer(e);control.current.boost=true}else{pointer.current=e.pointerId;control.current.stick=[e.clientX,e.clientY,e.clientX,e.clientY]}
+ if(e.pointerType==='mouse'){steer(e);control.current.boost=!!hero?.score}else{pointer.current=e.pointerId;control.current.stick=[e.clientX,e.clientY,e.clientX,e.clientY]}
  }} onPointerUp={release} onPointerCancel={release} onLostPointerCapture={release}/>
  {!live&&!lost&&<div className="wSetup">
  <div className="wBar"><a href="/lammah/">‹ الألعاب</a><b>عرش التحدّي</b>{audioButton}</div>
@@ -210,7 +211,7 @@ export default function Worms(){
  <div className="palette">{skinColors.map((col,i)=><button key={col} aria-label={labels[i]} aria-pressed={col===color} onClick={()=>tint(col)}><span style={pattern(i)}/>{labels[i]}</button>)}</div>
  <button className="wGo" disabled={!name.trim()||mode!=='setup'} onClick={play}>{mode==='loading'?'نجهّز اللعبة…':mode==='joining'?'ندخل الساحة…':'العب الآن'}</button>
  <p>بعد الهزيمة، العب مجددًا من نفس التبويب واتبع النجمة الذهبية لاستعادة نقاطك.</p>
- <p>وجّه بالماوس أو اسحب بإصبعك. اضغط مطوّلًا للتسريع ⚡</p>
+ <p>وجّه بالماوس أو اسحب بإصبعك. اجمع الأكل ثم اضغط مطوّلًا على ⚡ للتسريع. كل نصف ثانية تستهلك نقطة وتقصّر ذيلك.</p>
  <p>💎 ثلاث وجبات زرقاء تتجدّد على الخريطة، كل وجبة بـ١٥ نقطة والنجمة بـ٥ نقاط. تجنّب الاصطدام برأسك بجسم منافس. رأس برأس يخسر الاثنان.</p>
  <small>أفضل نتيجة على جهازك {best}  •  تنين منافس واحد</small>
  </div></div>}
@@ -222,7 +223,13 @@ export default function Worms(){
  {balance>0&&<div className="trailLabel">✦ أثرك الذهبي · {balance}</div>}
  {hero.shield>0&&<b className="safe">🛡️ حماية البداية</b>}
  <div className="wBtns">{audioButton}<button onClick={leave}>خروج</button></div>
- <button aria-label="تسريع" className="turbo" style={{background:'conic-gradient(#62ffec '+hero.energy+'%,#242342 0)'}} onContextMenu={e=>e.preventDefault()} onPointerDown={e=>{e.currentTarget.setPointerCapture(e.pointerId);control.current.boost=true;sound('launch')}} onLostPointerCapture={()=>control.current.boost=false} onPointerUp={()=>control.current.boost=false} onPointerCancel={()=>control.current.boost=false}><span>⚡</span></button>
+ <button aria-label={hero.score?'تسريع، رصيدك '+hero.score+' نقطة':'التسريع متوقف، اجمع الأكل'} aria-disabled={!hero.score} className={'turbo'+(hero.boost?' rushing':'')}
+ style={{background:hero.score?'conic-gradient(#ffdf65 '+hero.energy+'%,#432854 0)':'#595676'}}
+ onContextMenu={e=>e.preventDefault()} onPointerDown={e=>{
+ if(!hero.score)return
+ e.currentTarget.setPointerCapture(e.pointerId);control.current.boost=true;sound('launch')
+ }} onLostPointerCapture={()=>control.current.boost=false} onPointerUp={()=>control.current.boost=false} onPointerCancel={()=>control.current.boost=false}>
+ <span>⚡<small>{hero.score?'تسريع':'اجمع الأكل'}</small></span></button>
  </div>}
  {lost&&hero&&<div className="lost"><div><Portrait n={hero.pic}/><h1>محاولة حلوة يا {hero.name}!</h1><p>اصطدمت بـ {hero.dead}</p><h2>⭐ {hero.score} نقطة　🎯 {hero.kills} إقصاء</h2><p>أفضل نتيجة لك {best}</p>{balance>0&&<p style={{color:"#ffdc77"}}>✦ المس أثرك الذهبي بعد العودة لاستعادة {balance} نقطة</p>}<button className="wGo" onClick={play}>العب مجددًا</button><button onClick={leave}>تغيير الشخصية واللون</button></div></div>}
  {notice&&<aside>{notice}</aside>}</div>
