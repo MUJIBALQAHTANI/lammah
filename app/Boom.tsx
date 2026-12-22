@@ -1,3 +1,4 @@
+import BoomHelp from './BoomHelp'
 import {score,warmScore} from './boomScore'
 import {useState,useEffect,useRef} from 'react'
 import Lounge from './Lounge'
@@ -10,16 +11,34 @@ function Face({p}:any){return <i className="bFace" style={{borderColor:color[p.s
 export default function Boom(){
  const [name,N]=useState(localStorage.wormName||localStorage.viewerName||''),[pic,P]=useState(4),[suit,S]=useState(0),[power,A]=useState(0)
  const [g,G]=useState<any>(),[err,E]=useState(''),[mute,M]=useState(false),[busy,B]=useState(false),[stick,J]=useState<any>()
+ const replay=useRef(false),[queued,Q]=useState(false)
+ function queue(v:boolean){replay.current=v;Q(v)}
+ const pad=useRef<HTMLDivElement>(null)
+ function steer(e:any){
+ const el=e.currentTarget,r=el.getBoundingClientRect()
+ const dx=e.clientX-r.left-r.width/2,dy=e.clientY-r.top-r.height/2
+ const d=Math.max(r.width*.29,Math.hypot(dx,dy))
+ move.current={x:dx/d,y:dy/d}
+ el.style.setProperty('--dx',move.current.x*55+'%')
+ el.style.setProperty('--dy',move.current.y*55+'%')
+ }
  const sock=useRef<WebSocket>(),me=useRef(0),soundtrack=useRef<ReturnType<typeof score>>(),arena=useRef<HTMLDivElement>(null)
  const move=useRef({x:0,y:0}),last=useRef<any>({})
  const [music,Music]=useState(localStorage.boomMusic!=='off')
  function send(body:any){if(sock.current?.readyState===1)sock.current.send(JSON.stringify({path:'boom',body}))}
  useEffect(()=>{
+ const art=new Image()
+ let attempts=0,retry=0
+ art.onerror=()=>{
+ if(++attempts<=3)retry=window.setTimeout(()=>{art.src='/lammah/avatars.jpg?retry='+attempts},400*attempts)
+ }
+ art.onload=()=>{if(attempts)document.documentElement.style.setProperty('--boom-faces','url("'+art.src+'")')}
+ art.src='/lammah/avatars.jpg'
  warmScore()
  document.title='قنبلة الغدر | عرش التحدّي'
  function close(){sock.current?.close()}
  window.addEventListener('pagehide',close)
- return()=>{close();window.removeEventListener('pagehide',close);soundtrack.current?.dispose()}
+ return()=>{clearTimeout(retry);art.onerror=art.onload=null;close();window.removeEventListener('pagehide',close);soundtrack.current?.dispose()}
  },[])
  function join(watch:boolean){
  if(!name.trim()){E('اكتب اسمك أولًا');return}
@@ -32,12 +51,18 @@ export default function Boom(){
  let reason='انقطع الاتصال، ادخل مجددًا'
  ws.onopen=()=>send({op:'join',name,pic,suit,power,watch})
  const timer=setInterval(()=>{if(last.current.phase==='play'&&last.current.alive)send(move.current)},60)
- ws.onclose=()=>{clearInterval(timer);soundtrack.current?.reset();B(false);G(null);E(reason);last.current={};J(null)}
+ ws.onclose=()=>{queue(false);clearInterval(timer);soundtrack.current?.reset();B(false);G(null);E(reason);last.current={};J(null)}
  ws.onmessage=e=>{
  const s=JSON.parse(e.data)
  if(s.error){reason=s.error;ws.close();return}
  if(s.me){me.current=s.me;return}
- if(s.phase!=='play')move.current={x:0,y:0}
+ if(s.phase!=='play'||!s.alive){
+ if(last.current.alive)stop()
+ if(replay.current&&(s.phase==='wait'||s.phase==='count')){
+ queue(false);if(!s.ready&&s.remaining<20)send({op:'ready'})
+ }
+ }
+ if(last.current.phase!==s.phase)window.scrollTo(0,0)
  last.current=s;G(s);soundtrack.current?.update(s,me.current)
  }
  }
@@ -52,10 +77,10 @@ export default function Boom(){
  const d=Math.max(18,Math.hypot(dx,dy))
  move.current={x:dx/d,y:dy/d}
  }
- function stop(){move.current={x:0,y:0};J(null)}
+ function stop(){pad.current?.style.removeProperty("--dx");pad.current?.style.removeProperty("--dy");move.current={x:0,y:0};J(null)}
  const play=g?.phase==='play',mine=g?.holder===me.current,h=g?.players.find((p:any)=>p.id===g.holder)
  const locked=g?.cool||mine&&power>1
- return <div className="boom">
+ return <div className={play?"boom inBattle":"boom"}>
  <div className="bNav"><a href="/lammah/">‹ عرش التحدّي</a><b>قنبلة الغدر</b><div className="bMixer">
  <button aria-label="الموسيقى" aria-pressed={music&&!mute} disabled={mute} onClick={()=>{
  soundtrack.current?.music(!music);Music(!music);localStorage.boomMusic=music?'off':'on'
@@ -70,7 +95,7 @@ export default function Boom(){
  <h3>قدرتك الخاصة</h3>
  <div className="bOptions">{powers.map((s,i)=><button key={s} aria-pressed={i===power} onClick={()=>A(i)}>{s}</button>)}</div>
  <p>{['انطلق بسرعة في اتجاه حركتك','جمّد المنافسين القريبين لثانية','احمِ نفسك من القنبلة والتجميد لثانيتين','اختفِ عن أعين خصومك لثانيتين'][power]} · تتجدد بعد ٨٫٥ ثوانٍ</p>
- <details className="bHow"><summary>كيف ألعب؟</summary>حرّك الماوس أو اسحب بإصبعك. المس خصمك لتمرير القنبلة قبل انفجارها المفاجئ. الدرع والاختفاء للهرب فقط.</details>
+ <BoomHelp/>
  {err&&<p role="alert">{err}</p>}
  <div className="bActions"><button disabled={busy} className="bGold" onClick={()=>join(false)}>{busy?'نتصل بالساحة…':'ادخل المعركة'}</button><button disabled={busy} onClick={()=>join(true)}>👁 شاهد</button></div>
  </div></div>:<>
@@ -83,7 +108,7 @@ export default function Boom(){
  </>}
  <h3>✦ أبطال الأسبوع · عدد الانتصارات ✦</h3>
  {g.leaders.length?g.leaders.map((l:any,i:number)=><div key={i}>{i+1}　{l.name}　🏆 {l.points}</div>):'أول انتصار ينتظرك'}
- </div>:<div className={"bMatch danger"+g.heat}>
+ </div>:<div className={"bMatch danger"+g.heat+(g.remaining>10?" packed":"")}>
  <div className="bInfo"><strong>{!g.alive?'👁 تشاهد الآن':mine?'🔥 مرّرها بسرعة!':'اهرب من '+h?.name}</strong><span>❤️ {g.remaining}　👁 {g.count-g.remaining}</span></div>
  <div className="bPressure"><i/><strong>{g.heat===2?'احبس أنفاسك':g.heat===1?'الفتيل يشتعل':g.remaining===2?'المواجهة الأخيرة':'المطاردة'}</strong><i/></div>
  <div ref={arena} className={'bArena heat'+g.heat} onPointerDown={e=>{e.currentTarget.setPointerCapture(e.pointerId);const r=e.currentTarget.getBoundingClientRect();J({x:e.clientX-r.left,y:e.clientY-r.top});if(e.pointerType==='mouse')control(e)}}
@@ -95,9 +120,15 @@ export default function Boom(){
  {g.event?.kind==='blast'&&<div key={g.event.id} className="bBurst" style={{left:50+g.event.x/10+'%',top:50+g.event.y/10+'%'}}>💥{Array.from({length:24},(_,i)=><i key={i} style={{rotate:i*15+'deg'}}/>)}</div>}
  {stick&&<div className="bStick" style={{left:stick.x,top:stick.y}}/>}
  </div>
- {g.alive?<button className="bGold bSkill" onPointerDown={()=>send({...move.current,use:true})} disabled={!!locked} onClick={e=>{if(!e.detail)send({...move.current,use:true})}}>{powers[power]} {g.cool?g.cool+' ث':locked?'· بعد التمرير':''}</button>:<p>القنبلة مع {h?.name} · ترقّب الجولة التالية</p>}
  </div>}
- <details className="bChat"><summary>🎙️ صوت الساحة　·　{g.count} متصل</summary><Lounge viewer={false} revision={0} seats={[]}/></details>
+ <div className="bDock">
+ {play&&g.alive?<><button className="bGold bSkill" onPointerDown={()=>send({...move.current,use:true})} disabled={!!locked} onClick={e=>{if(!e.detail)send({...move.current,use:true})}}>{powers[power]} {g.cool?g.cool+' ث':locked?'· بعد التمرير':''}</button>
+ <div className="bPad" aria-label="عصا التحكم" ref={pad}
+ onPointerDown={e=>{e.currentTarget.setPointerCapture(e.pointerId);steer(e)}}
+ onPointerMove={e=>{if(e.currentTarget.hasPointerCapture(e.pointerId))steer(e)}}
+ onLostPointerCapture={stop} onPointerUp={stop} onPointerCancel={stop}><i/></div></>
+ :play||g.phase==='end'?<button className="bGold bReplay" aria-pressed={queued} onClick={()=>queue(!queued)}>{queued?'✓ جاهز للتالية · إلغاء':'↻ إعادة الجولة'}</button>:<BoomHelp/>}
+ <details className="bChat"><summary>🎙️ الصوت · {g.count} متصل</summary><Lounge viewer={false} revision={0} seats={[]}/></details></div>
  </>}
  </div>
 }

@@ -60,3 +60,12 @@
 .gate-boom{background:radial-gradient(ellipse at left,#ff672b,#410d37 70%)}
 .gameGates .gate-boom .gateCaption{right:0;left:auto;width:51%;height:100%;flex-direction:column;justify-content:center;gap:9%;background:none;padding:0;font-size:min(6vw,4svh)}
 }
+.signature{display:flex;align-items:center;justify-content:center;gap:14px;flex-wrap:wrap}
+.bGuide,.boom .bGuide{font:bold 15px Arial;background:#231635ed;color:#ffe4aa;border:1px solid #eead6188;border-radius:16px;padding:10px 16px;cursor:pointer}
+.bGuideBox{position:fixed;inset:0;width:min(92vw,510px);max-height:88dvh;overflow:auto;margin:auto;border:1px solid #ffcd79;border-radius:26px;padding:24px;color:white;background:linear-gradient(145deg,#421a41,#120c29 55%);text-align:right;box-shadow:0 12px 70px #040113aa;font:16px/1.55 Arial}
+.bGuideBox::backdrop{background:#07031ad9;backdrop-filter:blur(6px)}
+.bGuideBox h2{font:normal 37px Lalezar;color:#ffca67;margin:0}
+.bGuideBox ol{padding-right:22px}.bGuideBox li{margin:12px 0}.bGuideBox li b{display:block;color:#ffda91;font-size:17px}
+.bGuideBox a,.bGuideBox button{display:block;background:#ffc46a;color:#250b21;border:0;border-radius:14px;padding:10px;text-align:center;font:bold 17px Arial;cursor:pointer;text-decoration:none}
+.bGuideBox .guideClose{float:left;width:42px;font-size:22px;background:#ffffff19;color:white}
+@media(max-height:550px),(max-width:420px){.signature span{display:none}.signature{margin:0}.signature .bGuide{padding:7px 12px;font-size:13px}}

@@ -1,3 +1,4 @@
+import BoomHelp from './BoomHelp'
 import {useEffect,useRef,useState} from 'react'
 import './gate.css'
 
@@ -87,6 +88,6 @@ export default function Gate(){
     <div className="gateCaption"><span>{g.name}</span><b aria-hidden="true">◀</b></div>
    </a>)}
   </nav>
-  <div className="signature">✦　 ألعاب معجب 　✦</div>
+  <div className="signature"><BoomHelp home/><span>✦　 ألعاب معجب 　✦</span></div>
  </div>
 }
