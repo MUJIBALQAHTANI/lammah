@@ -45,7 +45,7 @@ export default function Gate(){
    <div>اختر لعبتك</div>
   </div>
   <nav aria-label="الألعاب" className="gameGates">
-   {games.map(g=><a key={g.id} href={'/lammah/'+g.id+'/'} className={'gate gate-'+g.id+(chosen===g.id?' opening':'')} onClick={e=>{
+   {games.map(g=><a key={g.id} href={'/lammah/'+g.id+'/' + (g.id==='worms'?'?arena=2':'')} className={'gate gate-'+g.id+(chosen===g.id?' opening':'')} onClick={e=>{
     if(e.metaKey||e.ctrlKey||e.shiftKey||e.altKey)return
     e.preventDefault()
     if(navigating.current)return

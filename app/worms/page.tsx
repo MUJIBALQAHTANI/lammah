@@ -135,6 +135,15 @@ export default function Worms(){
  if(ended||order<=applied)return
  if(!response.ok){
  if(response.status>=500)throw Error()
+ if(response.status===409&&s.error?.includes('تحدّثت الخريطة')){
+ const fresh=new URL(location.href)
+ if(!fresh.searchParams.has('refresh')){
+ leave();tell('نحدّث الساحة…')
+ fresh.searchParams.set('refresh',String(Date.now()))
+ location.replace(fresh.href)
+ return
+ }
+ }
  leave();tell(s.error||'تعذّر الدخول');return
  }
  applied=order
