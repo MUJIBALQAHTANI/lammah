@@ -1,3 +1,4 @@
+import {boom} from './boomServer'
 import {WebSocketServer,WebSocket} from 'ws'
 import {existsSync,unlinkSync,chmodSync} from 'node:fs'
 import {createServer} from 'node:http'
@@ -49,6 +50,7 @@ sockets.on('connection',ws=>{
   if(binary||++count>45||ws.bufferedAmount>131072){ws.close(1008);return}
   try{
    const {id,path,body}=JSON.parse(raw.toString())
+   if(path==='boom'&&body&&raw.length<900){boom(ws,body);return}
    if(!Number.isSafeInteger(id)||!['game','worms'].includes(path)||!body){ws.close(1008);return}
    if(path==='game')lobby.add(ws)
    const begin=performance.now()

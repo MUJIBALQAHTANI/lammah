@@ -7,9 +7,11 @@ function channel(update:(list:Person[],id:string)=>void,status:(msg:string|((s:s
  const tab=crypto.randomUUID()
  const peers=new Map<string,{pc:RTCPeerConnection,tx:RTCRtpTransceiver,audio:HTMLAudioElement}>()
  let voice='',stream:MediaStream|null=null,after=0,stop=false,timer=0,busy=false,again=false,requesting=false
- const nick=()=>localStorage.getItem('viewerName')||''
+ const bomb=location.pathname.includes('/boom/')
+ const room=bomb?{room:'boom',token:tab}:{}
+ const nick=()=>bomb?(sessionStorage.boomName||''):localStorage.getItem('viewerName')||''
  async function api(op:string,extra={}){
- const r=await request(API+'/api/game',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({op,tab,token:localStorage.playerId,leader:sessionStorage.host,voice,after,nick:nick(),mic:!!stream,...extra}),signal:AbortSignal.timeout(8000)})
+ const r=await request(API+'/api/game',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({op,tab,token:localStorage.playerId,leader:sessionStorage.host,voice,after,nick:nick(),mic:!!stream,...room,...extra}),signal:AbortSignal.timeout(8000)})
  if(!r.ok)throw Error()
  return r.json()
  }
@@ -71,7 +73,7 @@ function channel(update:(list:Person[],id:string)=>void,status:(msg:string|((s:s
  }catch{if(!stop)status('جارٍ إعادة الاتصال بالصالة…')}
  finally{busy=false;if(!stop)timer=window.setTimeout(sync,again?10:voice?1200:3200);again=false}
  }
- function leave(){exit();leaveBeacon(API+'/api/game',new Blob([JSON.stringify({op:'leave',tab,token:localStorage.playerId})],{type:'application/json'}))}
+ function leave(){exit();leaveBeacon(API+'/api/game',new Blob([JSON.stringify({op:'leave',tab,token:localStorage.playerId,...room})],{type:'application/json'}))}
  return {sync,leave,destroy(){stop=true;clearTimeout(timer);exit()},
  joined:()=>!!voice,mic:()=>!!stream,count:()=>[...peers.values()].filter(p=>p.pc.connectionState==='connected').length,
  listen(){status('');peers.forEach(p=>p.audio.play().catch(()=>status('تحقق من سماح المتصفح بتشغيل الصوت')))},

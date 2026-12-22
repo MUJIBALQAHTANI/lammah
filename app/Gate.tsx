@@ -3,7 +3,8 @@ import './gate.css'
 
 const games=[
  {id:'duel',name:'حجرة ورقة مقص',notes:[392,523,784]},
- {id:'worms',name:'ساحة التنين',notes:[247,370,494,740]}
+ {id:'worms',name:'ساحة التنين',notes:[247,370,494,740]},
+ {id:'boom',name:'قنبلة الغدر',notes:[196,294,392,784]}
 ]
 export default function Gate(){
  const [mute,setMute]=useState(()=>localStorage.gateMute==='1')

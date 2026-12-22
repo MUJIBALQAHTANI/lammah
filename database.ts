@@ -1,5 +1,6 @@
 import {DatabaseSync} from 'node:sqlite'
 import {readFileSync} from 'node:fs'
+function database(){
 const db=new DatabaseSync(':memory:')
 db.exec(readFileSync('schema.sql','utf8'))
 // Bind values per invocation. Only immutable SQL strings share a prepared statement.
@@ -22,4 +23,6 @@ function batch(queries:ReturnType<typeof prepare>[]){
  try{const results=queries.map(q=>q.run());db.exec('COMMIT');return results}
  catch(e){db.exec('ROLLBACK');throw e}
 }
-export const env={DB:{prepare,batch}}
+return {prepare,batch}
+}
+export const env={DB:database(),bombDB:database()}

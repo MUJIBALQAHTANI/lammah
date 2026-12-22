@@ -45,3 +45,18 @@
 .signature{font-size:clamp(10px,2.6svh,14px)}
 }
 @media(prefers-reduced-motion:reduce){.throne *{animation:none!important;transition:none!important}}
+
+.gate-boom{--light:#ff8263;--aura:#ff264b}
+.gate-boom .gateArt{background-image:url(/lammah/boom.jpg);background-position:left}
+.gameGates{gap:min(3vw,38px)}
+.gameGates .gate{width:min(28vw,49svh,404px)}
+.gameGates .gateCaption{font-size:min(2.85vw,4.9svh,41px)}
+@media(orientation:portrait){
+.gameGates{display:grid;grid-template-columns:repeat(2,auto);gap:min(4vw,3svh)}
+.gameGates .gate{width:min(44vw,29svh)}
+.gameGates .gateCaption{font-size:min(4.5vw,3svh)}
+.gameGates .gate-boom{grid-column:span 2;width:100%;aspect-ratio:2.1}
+.gate-boom .gateArt{width:52%;right:auto;left:0;mask-image:linear-gradient(to right,black 80%,transparent)}
+.gate-boom{background:radial-gradient(ellipse at left,#ff672b,#410d37 70%)}
+.gameGates .gate-boom .gateCaption{right:0;left:auto;width:51%;height:100%;flex-direction:column;justify-content:center;gap:9%;background:none;padding:0;font-size:min(6vw,4svh)}
+}
