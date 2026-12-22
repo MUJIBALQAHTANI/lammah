@@ -57,17 +57,7 @@ export function gain(w:Worm,points:number){
  w.score+=points
 }
 export function advance(w:Worm,ms:number){
- // Steer along the wall even if the pointer stays outside. At corners turn inwards.
- const [cx,cy]=w.path[0]
- const nx=cx<86?1:cx>size-86?-1:0,ny=cy<86?1:cy>size-86?-1:0
- let aim=w.aim
- if(nx||ny){
- let ax=Math.cos(aim),ay=Math.sin(aim)
- if(nx*ax<0){ax=nx*.28;if(Math.abs(ay)<.18)ay=(ny||Math.sign(Math.sin(w.angle))||1)*.8}
- if(ny*ay<0){ay=ny*.28;if(Math.abs(ax)<.18)ax=(nx||Math.sign(Math.cos(w.angle))||1)*.8}
- aim=Math.atan2(ay,ax)
- }
- const d=aim-w.angle,turn=Math.atan2(Math.sin(d),Math.cos(d))
+ const d=w.aim-w.angle,turn=Math.atan2(Math.sin(d),Math.cos(d))
  w.angle+=Math.max(-.006*ms,Math.min(.006*ms,turn))
  let fastMs=0
  if(w.boost&&w.score>0){
@@ -84,10 +74,7 @@ export function advance(w:Worm,ms:number){
  }
  if(!w.score)w.boost=false
  const length=fastMs*.265+(ms-fastMs)*.158,h=w.path[0]
- let vx=Math.cos(w.angle),vy=Math.sin(w.angle)
- if(bound(cx+vx*length,26)!==cx+vx*length)vx=-vx
- if(bound(cy+vy*length,26)!==cy+vy*length)vy=-vy
- w.angle=Math.atan2(vy,vx)
+ const vx=Math.cos(w.angle),vy=Math.sin(w.angle)
  const head:Point=[place(h[0]+vx*length),place(h[1]+vy*length)]
  const limit=targetLength(w)
  if(w.path.length>limit)w.path.length=limit
@@ -120,7 +107,12 @@ export function collisions(s:World){
  if(other.path.some(p=>distance(p,w.path[0])<r*r)){lost.set(w,other);break}
  }
  for(const [w,killer] of lost){
- w.dead=killer.name;w.seen=s.at;killer.kills++
+ killer.kills++
+ eliminate(s,w,killer.name)
+ }
+}
+function eliminate(s:World,w:Worm,cause:string){
+ w.dead=cause;w.seen=s.at;w.boost=false
  const owner=owners.get(w)
  if(owner){
  const score=w.score+(s.trails.get(owner)?.score||0)
@@ -129,7 +121,7 @@ export function collisions(s:World){
  for(let i=0;i<w.path.length&&s.food.length<foodCount+92;i+=3){
  const [x,y]=w.path[i]
  s.food.push([Math.round(bound(x+Math.random()*20-10,32)),Math.round(bound(y+Math.random()*20-10,32)),i%12===0?6:i%6])
- }}
+ }
 }
 export function tick(s:World){
  s.at+=step
@@ -139,6 +131,7 @@ export function tick(s:World){
  if(!w.bot&&s.at-w.seen>600)w.boost=false
  w.shield=Math.max(0,w.shield-step)
  advance(w,step)
+ if(w.path[0].some(v=>v<=26||v>=size-26))eliminate(s,w,"حاجز الساحة")
  }
  collisions(s)
  for(const w of s.worms)if(!w.dead){
@@ -203,6 +196,7 @@ export function think(s:World){
  let cost=1-Math.cos(a-desired)+.1*(1-Math.cos(a-bot.angle))
  for(const d of [28,58,95]){
  const p:Point=[head[0]+Math.cos(a)*d,head[1]+Math.sin(a)*d]
+ if(p.some(v=>v<=26||v>=size-26))cost+=500/d
  for(const q of obstacles)if(distance(p,q)<(radius(bot)+26)**2)cost+=100/d
  }
  if(cost<best){best=cost;bot.aim=a}

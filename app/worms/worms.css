@@ -59,3 +59,9 @@
 @media(max-height:440px){.wormPage{--boost-size:96px}.trailLabel{bottom:24px;right:130px}.rankCall{right:145px}}
 .humanCount{font-size:13px;color:#9bffec}
 @media(max-width:480px){.wStats{max-width:49vw;font-size:13px;padding:8px 6px}.wStats small,.humanCount{font-size:12px}.wRank strong{font-size:17px}}
+
+.wormPage{--radar-bottom:calc(max(14px,env(safe-area-inset-top)) + min(108px,24vw,18dvh) + 12px)}
+.wStats{top:var(--radar-bottom);right:max(14px,env(safe-area-inset-right))}
+@media(min-height:441px){.rankCall{top:calc(var(--radar-bottom) + 84px)}}
+@media(max-height:440px){.rankCall{top:14px;right:calc(max(14px,env(safe-area-inset-right)) + min(108px,24vw,18dvh) + 14px)}}
+@media(max-width:620px) and (orientation:portrait){.safe{top:35%;font-size:13px;padding:6px 10px}}

@@ -222,7 +222,7 @@ export default function Worms(){
  <button className="wGo" disabled={!name.trim()||mode!=='setup'} onClick={play}>{mode==='loading'?'نجهّز اللعبة…':mode==='joining'?'ندخل الساحة…':'العب الآن'}</button>
  <p>بعد الهزيمة، العب مجددًا من نفس التبويب واتبع النجمة الذهبية لاستعادة نقاطك.</p>
  <p>وجّه بالماوس أو اسحب بإصبعك. اجمع الأكل ثم اضغط مطوّلًا على ⚡ للتسريع. كل نصف ثانية تستهلك نقطة وتقصّر ذيلك.</p>
- <p>الحدود المضيئة تعيدك للداخل بأمان. 💎 ثلاث وجبات زرقاء تتجدّد على الخريطة، كل وجبة بـ١٥ نقطة والنجمة بـ٥ نقاط. تجنّب الاصطدام برأسك بجسم منافس. رأس برأس يخسر الاثنان.</p>
+ <p>⚠️ الاصطدام بالحواجز المضيئة ينهي لعبك حتى أثناء حماية البداية. 💎 ثلاث وجبات زرقاء تتجدّد على الخريطة، كل وجبة بـ١٥ نقطة والنجمة بـ٥ نقاط. تجنّب الاصطدام برأسك بجسم منافس. رأس برأس يخسر الاثنان.</p>
  <small>أفضل نتيجة على جهازك {best}  •  ٢٠ لاعبًا + لهيب</small>
  </div></div>}
  {live&&hero&&<div className="wHud">
@@ -231,7 +231,7 @@ export default function Worms(){
  <div className="wRank">{rank.slice(0,3).map((w,i)=><div key={w.id} style={{color:colors[w.color]}}>{w.bot?<Badge i={w.pic}/>:<Portrait n={w.pic}/>}<bdi>{i===0?'👑 ':''}{w.name}</bdi> <strong>{w.score}</strong></div>)}</div>
  <div className={'dragonWatch level'+danger}>{dragons.map((n,i)=><span key={n} className={rank.some(o=>o.bot&&o.pic===i)?'':'out'}><Badge i={i}/></span>)}<b>{['لهيب','⚡ مطاردة','🔥 مطاردة شرسة'][danger]}</b></div>
  {balance>0&&<div className="trailLabel">✦ أثرك الذهبي · {balance}</div>}
- {hero.shield>0&&<b className="safe">🛡️ حماية البداية</b>}
+ {hero.shield>0&&<b className="safe">🛡️ حماية من المنافسين</b>}
  <div className="wBtns">{audioButton}<button onClick={leave}>خروج</button></div>
  <button aria-label={hero.score?'تسريع، رصيدك '+hero.score+' نقطة':'التسريع متوقف، اجمع الأكل'} aria-disabled={!hero.score} className={'turbo'+(hero.boost?' rushing':'')}
  style={{background:hero.score?'conic-gradient(#ffdf65 '+hero.energy+'%,#432854 0)':'#595676'}}

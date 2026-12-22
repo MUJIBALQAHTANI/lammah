@@ -107,19 +107,23 @@ test('even a capped dragon shrinks, regrows by eating and cannot go negative',()
 })
 
 import {size,capacity,distance,foodCount} from '../app/worms/engine.ts'
-test('four walls and corners turn back even under sustained boost',()=>{
- const s=seed(0)
- assert(distance([10,50],[size-10,50])>(size-30)**2)
- for(const [x,y] of [[26,26],[26,size-26],[size-26,26],[size-26,size-26],[26,1500],[1500,26],[1500,size-26],[size-26,1500]]){
-  const w=spawn(s,'a','a',0,0)
-  w.path=[[x,y]];w.angle=w.aim=Math.atan2(y-size/2,x-size/2);gain(w,1000);w.boost=true
-  for(let i=0;i<500;i++){
-   const prev=w.path[0]
-   advance(w,40)
-   assert(distance(prev,w.path[0])<12**2)
-   assert(w.path.every(p=>p.every(v=>v>=26&&v<=size-26)))
-  }
+test('walls and corners kill even with shield or boost, preserving one trail',()=>{
+ for(const boost of [true,false])for(const x of [30,1500,size-30])for(const y of [30,1500,size-30]){
+  if(x===1500&&y===1500)continue
+  const s=seed(0),w=spawn(s,'a','a',0,0)
+  s.worms=[w];owners.set(w,'mine')
+  w.path=[[x,y]];w.angle=w.aim=Math.atan2(y-size/2,x-size/2);gain(w,1000);w.boost=boost
+  tick(s)
+  assert.equal(w.dead,'حاجز الساحة')
+  assert.equal(w.kills,0)
+  tick(s)
+  assert.equal(s.trails.get('mine').score,1000)
  }
+})
+test('parallel movement inside the boundary survives',()=>{
+ const s=seed(0),w=spawn(s,'a','a',0,0)
+ s.worms=[w];w.path=[[27,800]];w.angle=w.aim=Math.PI/2
+ tick(s);assert.equal(w.dead,'')
 })
 test('bounded food and spawn paths for a full arena',()=>{
  const s=seed(0)

@@ -205,14 +205,14 @@ export function renderer(canvas:HTMLCanvasElement,input:Input){
  }
  c.restore()
  if(!radarY||W!==layoutW||H!==layoutH){
- const turbo=canvas.parentElement?.querySelector<HTMLElement>('.turbo')
- if(turbo){
+ const stats=canvas.parentElement?.querySelector<HTMLElement>('.wStats')
+ if(stats){
  layoutW=W;layoutH=H
- radarX=turbo.offsetLeft+turbo.offsetWidth/2
- radarY=turbo.offsetTop-14
+ radarX=stats.offsetLeft+stats.offsetWidth
+ radarY=stats.offsetTop-12
  }
  }
- const r=Math.min(54,W*.12,H*.09),mx=radarX||W-r-16,my=(radarY||H-145)-r
+ const r=Math.min(54,W*.12,H*.09),mx=(radarX||W-16)-r,my=(radarY||16+2*r)-r
  c.save();c.translate(mx,my);c.rotate(t*.0015)
  const glow=c.createRadialGradient(0,0,0,0,0,r)
  glow.addColorStop(0,'#114451ef');glow.addColorStop(1,'#070c26ef')
