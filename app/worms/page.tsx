@@ -91,6 +91,7 @@ export default function Worms(){
  },[])
  async function play(){
  if(!name.trim())return
+ localStorage.wormName=name;localStorage.lammaAvatar=String(pic);localStorage.dragonSuit=String(color)
  unlock();tell('');setMode('joining')
  const id=++session.current
  control.current={angle:null,boost:false,stick:[]};pointer.current=-1;previous.current=null
@@ -162,7 +163,7 @@ export default function Worms(){
  const w=s.worms.find(a=>a.id===s.id)
  if(!w)throw Error()
  if(!started){
- started=true;localStorage.wormName=name;localStorage.lammaAvatar=String(pic);localStorage.dragonSuit=String(color)
+ started=true
  draw.current?.destroy();draw.current=renderer(canvas.current!,input);setMode('live');sound('launch');schedule()
  }
  if(previous.current&&w.kills>previous.current.kills)sound('roar')
