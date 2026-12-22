@@ -3,7 +3,10 @@ export const colors=['#32f7da','#ff568d','#ffbd30','#9580ff','#44bfff','#adfb42'
 export type Point=[number,number]
 export type Food=[number,number,number]
 export type Worm={id:string,name:string,pic:number,color:number,path:Point[],angle:number,aim:number,score:number,shield:number,dead:string,bot:boolean,boost:boolean,energy:number,kills:number,seen:number}
-export type World={at:number,worms:Worm[],food:Food[]}
+export const skinColors=[6,4,3,0,1,2]
+export type Trail={score:number,points:Point[],at:number}
+export const owners=new WeakMap<Worm,string>()
+export type World={trails:Map<string,Trail>,at:number,worms:Worm[],food:Food[]}
 export const wrap=(x:number)=>(x%size+size)%size
 export const delta=(x:number)=>wrap(x+size/2)-size/2
 export const distance=(a:Point,b:Point)=>delta(a[0]-b[0])**2+delta(a[1]-b[1])**2
@@ -19,7 +22,7 @@ export function spawn(s:World,id:string,name:string,pic:number,color:number):Wor
  path:Array.from({length:17},(_,i)=>[place(p[0]-i*8*Math.cos(a)),place(p[1]-i*8*Math.sin(a))])}
 }
 export function seed(now:number):World{
- const s:World={at:now,worms:[],food:[]}
+ const s:World={trails:new Map(),at:now,worms:[],food:[]}
  fill(s);return s
 }
 function fill(s:World){
@@ -58,6 +61,15 @@ export function advance(w:Worm,ms:number){
  }
 
 }
+// The private balance is separate from public food and cannot be claimed by name.
+export function recover(s:World,w:Worm){
+ const owner=owners.get(w)
+ if(!owner||w.dead)return
+ const trail=s.trails.get(owner)
+ if(!trail||!trail.points.some(p=>distance(w.path[0],p)<(radius(w)+24)**2))return
+ s.trails.delete(owner)
+ w.score+=trail.score
+}
 export function collisions(s:World){
  const alive=s.worms.filter(w=>!w.dead&&w.shield<=0)
  const lost=new Map<Worm,Worm>()
@@ -68,6 +80,11 @@ export function collisions(s:World){
  }
  for(const [w,killer] of lost){
  w.dead=killer.name;w.seen=s.at;killer.kills++
+ const owner=owners.get(w)
+ if(owner){
+ const score=w.score+(s.trails.get(owner)?.score||0)
+ if(score>0)s.trails.set(owner,{score,at:s.at,points:w.path.filter((_,i)=>i%4===0||i===w.path.length-1)})
+ }
  for(let i=0;i<w.path.length&&s.food.length<260;i+=3){
  const [x,y]=w.path[i]
  s.food.push([Math.round(wrap(x+Math.random()*20-10)),Math.round(wrap(y+Math.random()*20-10)),i%12===0?6:i%6])
@@ -83,6 +100,7 @@ export function tick(s:World){
  }
  collisions(s)
  for(const w of s.worms)if(!w.dead){
+ recover(s,w)
  for(let i=s.food.length-1;i>=0;i--){
  const f=s.food[i]
  if(distance(w.path[0], [f[0],f[1]])<(radius(w)+(f[2]===7?28:10))**2){w.score+=f[2]===7?15:f[2]===6?5:1;s.food.splice(i,1)}
@@ -96,17 +114,17 @@ export function simulate(s:World,now:number){
  while(s.at+step<=now)tick(s)
 }
 
-export const dragons=['لهيب','صقيع','طيف']
+export const dragons=['لهيب']
 export const tier=(score:number)=>score>=1000?2:score>=500?1:0
 export function stock(s:World){
  if(!s.worms.some(w=>!w.bot&&!w.dead)){
  s.worms=s.worms.filter(w=>!w.bot)
  return
  }
- for(let i=0;i<3;i++){
+ for(let i=0;i<dragons.length;i++){
  const id='dragon'+i
  if(s.worms.some(w=>w.id===id))continue
- const bot=spawn(s,id,dragons[i],i,[6,4,7][i])
+ const bot=spawn(s,id,dragons[i],i,6)
  bot.bot=true
  s.worms.push(bot)
  }
@@ -116,19 +134,19 @@ export function think(s:World){
  const target=humans[0],level=tier(target?.score||0)
  for(const bot of s.worms){
  if(!bot.bot||bot.dead)continue
- const i=bot.pic,head=bot.path[0]
+ const head=bot.path[0]
  const near=target?Math.sqrt(distance(head,target.path[0])):Infinity
- const hunt=!!target&&!bot.shield&&(level===2||level===1&&i!==1||near<[285,120,200][i])
+ const hunt=!!target&&!bot.shield&&(level>=1||near<285)
  let goal:Point=head
  if(hunt){
- // Intercept the next turn, flank from opposite sides or guard a gem.
- const a=target.angle,lead=[96,165,135][i]+level*20
- const side=[0,72,-72][i]*(level===2 ? .55 : 1)
+ // Alternate interception angles as the leader levels up.
+ const a=target.angle,lead=96+level*20
+ const side=level*24*Math.sin(s.at*.0018)
  goal=[target.path[0][0]+Math.cos(a)*lead-Math.sin(a)*side,target.path[0][1]+Math.sin(a)*lead+Math.cos(a)*side]
  }else{
  let best=Infinity
  for(const [x,y,n] of s.food){
- const value=n===7?[3,15,6][i]:n===6?4:1
+ const value=n===7?4:n===6?4:1
  const cost=distance(head,[x,y])/value
  if(cost<best){best=cost;goal=[x,y]}
  }
@@ -147,6 +165,6 @@ export function think(s:World){
  }
  if(cost<best){best=cost;bot.aim=a}
  }
- bot.boost=hunt&&near>110&&near<340+level*240&&bot.energy>[36,58,45][i]-level*12&&best<.5&&Math.cos(bot.angle-bot.aim)>.82
+ bot.boost=hunt&&near>110&&near<340+level*240&&bot.energy>36-level*12&&best<.5&&Math.cos(bot.angle-bot.aim)>.82
  }
 }

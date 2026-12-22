@@ -34,3 +34,15 @@
 .level2{color:#fff;background:#a01939eb}
 @keyframes huntFlash{to{box-shadow:0 0 18px #ff5e39}}
 @media(max-width:480px){.dragonStrip>div{font-size:13px;gap:3px}.dragonStrip small{font-size:10px}.dragonWatch{bottom:calc(86px + env(safe-area-inset-bottom));left:9px}.wRank>div{font-size:11px}.wRank bdi{max-width:15vw}}
+.wormPage .portrait{background-image:url('/lammah/arab.jpg')}
+.wormPage .palette{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:7px;max-width:505px;margin:8px auto 18px}
+.wormPage .palette button{display:grid;justify-items:center;gap:6px;width:100%;height:auto;box-shadow:none;background:transparent;color:#ceceed;font-size:13px;border:none;border-radius:12px;padding:5px 0}
+.wormPage .palette button span{display:block;width:100%;aspect-ratio:1;background-repeat:no-repeat;border-radius:50%;box-shadow:0 2px 8px #0008}
+.wormPage .palette button[aria-pressed=true]{outline:none;color:#ffdf72}
+.wormPage .palette button[aria-pressed=true] span{box-shadow:0 0 0 2px #fff,0 0 18px #ffbc34;transform:translateY(-2px)}
+.wormPage .palette button:focus-visible{outline:2px solid white}
+.skinTitle{text-align:center;color:#f5f2ff;margin-top:16px}
+.wormPage .dragonWatch{flex-direction:column;width:82px}
+.trailLabel{position:absolute;bottom:calc(124px + min(24vw,108px,18vh));right:12px;color:#ffe686;background:#271330eb;border:1px solid #ffcb43;border-radius:14px;padding:5px 9px;font-size:12px}
+@media(max-width:520px){.wormPage .palette{gap:5px}.wormPage .palette button{font-size:11px}.wormPage .wBox{padding-inline:12px}}
+@media(max-width:345px){.wormPage .palette{grid-template-columns:repeat(3,1fr);max-width:210px}}

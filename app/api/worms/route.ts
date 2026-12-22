@@ -1,11 +1,14 @@
 import {createHash} from "node:crypto"
-import {colors,seed,simulate,spawn,World,stock,dragons} from '../../worms/engine'
+import {colors,seed,simulate,spawn,World,stock,dragons,owners} from '../../worms/engine'
 const respond=(data:any,status=200)=>({data,status})
 function snapshot(s:World,id:string,compact:boolean,blue=false){
+ const self=s.worms.find(w=>w.id===id)
+ const owner=self&&owners.get(self)
+ const trail=owner?s.trails.get(owner):undefined
  const worms=s.worms.filter(o=>!o.dead||o.id===id)
- if(!compact)return respond({id,at:s.at,food:s.food,worms})
+ if(!compact)return respond({id,trail,at:s.at,food:s.food,worms})
  // Keep the head and tail exact. Sample the body at 24-unit intervals for display only.
- return respond({id,at:s.at,age:Math.max(0,Date.now()-s.at),food:s.food.map(([x,y,n])=>(x*2048+y)*8+(n===7&&!blue?6:n)),worms:worms.map(w=>{
+ return respond({id,trail,at:s.at,age:Math.max(0,Date.now()-s.at),food:s.food.map(([x,y,n])=>(x*2048+y)*8+(n===7&&!blue?6:n)),worms:worms.map(w=>{
  const path:number[]=[]
  for(let j=0;j<w.path.length;j+=3)path.push(Math.round(w.path[j][0])*2048+Math.round(w.path[j][1]))
  const end=w.path[w.path.length-1]
@@ -22,6 +25,7 @@ export function dispatch(b:any){
  const move=b.op==='move',seq=Number.isSafeInteger(b.seq)?b.seq:0
  if(!move||s.at+40<=now){
  simulate(s,now)
+ if(!move)for(const [key,t] of s.trails)if(now-t.at>86400000)s.trails.delete(key)
  for(const k of orders.keys())if(!s.worms.some(w=>w.id===k))orders.delete(k)
  }
  let w=s.worms.find(o=>o.id===id)
@@ -32,6 +36,10 @@ export function dispatch(b:any){
  if(s.worms.filter(o=>!o.bot&&!o.dead).length>=8)return respond({error:'الساحة ممتلئة، جرّب بعد قليل'},409)
  s.worms=s.worms.filter(o=>o.id!==id)
  w=spawn(s,id,name,b.pic,b.color)
+ if(typeof b.recovery==='string'&&/^[-a-f0-9]{36}$/.test(b.recovery)){
+ const owner=createHash('sha256').update('recover:'+b.recovery).digest('hex')
+ owners.set(w,owner)
+ }
  s.worms.push(w);orders.set(id,0)
  }
  if(!w)return respond({error:'انتهى الاتصال، ارجع للساحة'},410)

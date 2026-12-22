@@ -1,5 +1,5 @@
-import {colors,delta,wrap,radius,size,advance,type Worm,type Point,type World} from './engine'
-export type Frame=World&{id:string,age?:number}
+import {colors,skinColors,type Trail,delta,wrap,radius,size,advance,type Worm,type Point,type World} from './engine'
+export type Frame=Omit<World,"trails">&{trail?:Trail,id:string,age?:number}
 export type Input={angle:number|null,boost:boolean,stick:number[]}
 export function unpack(s:Frame){
  const point=(v:number):Point=>[v>>11,v&2047]
@@ -19,7 +19,7 @@ export function unpack(s:Frame){
 }
 function bitmap(path:string){const i=new Image();i.src=path;return i}
 export function renderer(canvas:HTMLCanvasElement,input:Input){
- const c=canvas.getContext('2d')!,dragonArt=bitmap('/lammah/dragons.jpg'),forest=bitmap('/lammah/woods.jpg'),faces=bitmap('/lammah/avatars.jpg')
+ const c=canvas.getContext('2d')!,dragonArt=bitmap('/lammah/dragons.jpg'),forest=bitmap('/lammah/woods.jpg'),faces=bitmap('/lammah/arab.jpg'),scales=bitmap('/lammah/scales.jpg')
  let world:Frame|undefined,raf=0,last=0,since=0,focus:Point=[0,0],bonus=0,pop=0
  const bursts:{x:number,y:number,t:number,color:string}[]=[]
  const drops=['🍓','🍇','🍋','🥝','🍉','🍒','⭐','💎']
@@ -45,6 +45,16 @@ export function renderer(canvas:HTMLCanvasElement,input:Input){
  g.fillStyle=r;g.beginPath();g.arc(48,48,45,0,7);g.fill()
  g.strokeStyle=col;g.lineWidth=2;g.stroke()
  return el})
+ const armor=new Map<number,HTMLCanvasElement>()
+ scales.onload=()=>skinColors.forEach((color,i)=>{
+ const icon=document.createElement('canvas')
+ icon.width=icon.height=96
+ const g=icon.getContext('2d')!
+ g.beginPath();g.arc(48,48,47,0,Math.PI*2);g.clip()
+ const u=scales.naturalWidth/3,v=scales.naturalHeight/2
+ g.drawImage(scales,i%3*u,Math.floor(i/3)*v,u,v,0,0,96,96)
+ armor.set(color,icon)
+ })
  const circle=(x:number,y:number,r:number,fill:string)=>{c.beginPath();c.arc(x,y,r,0,7);c.fillStyle=fill;c.fill()}
  const ring=(x:number,y:number,r:number,col:string,l=2)=>{c.beginPath();c.arc(x,y,r,0,7);c.strokeStyle=col;c.lineWidth=l;c.stroke()}
  function animate(t:number){
@@ -112,6 +122,18 @@ export function renderer(canvas:HTMLCanvasElement,input:Input){
  c.drawImage(fruit[n],x-sz,y-sz,sz*2,sz*2)
  }
  c.shadowBlur=0
+ if(world.trail&&!self.dead){
+ const trail=world.trail
+ c.save()
+ for(const [i,p] of trail.points.entries()){
+ const [x,y]=project(p)
+ if(Math.abs(x)>rx+35||Math.abs(y)>ry+35)continue
+ const r=12+2*Math.sin(t*.005+i)
+ circle(x,y,r+6,'#ffbf2844');circle(x,y,r,'#ffb514');ring(x,y,r,'#fff49e')
+ c.fillStyle='white';c.font='bold 18px Arial';c.fillText('✦',x,y)
+ }
+ c.restore()
+ }
  const alive=world.worms.filter(w=>!w.dead).sort((a,b)=>b.score-a.score)
  const leader=alive[0]
  function draw(w:Worm){
@@ -126,10 +148,11 @@ export function renderer(canvas:HTMLCanvasElement,input:Input){
  }
  c.restore();c.shadowBlur=0
  }
- for(let j=path.length-1;j>=1;j-=r>17?2:1){
+ const suit=w.bot?undefined:armor.get(w.color)
+ for(let j=path.length-1;j>=1;j-=suit&&j>5?(r>19?4:2):r>17?2:1){
  const [x,y]=project(path[j]);if(Math.abs(x)>rx+35||Math.abs(y)>ry+35)continue
- const rad=r*(.6+.48*Math.min(1,(path.length-j)/6))
- c.drawImage(dots[w.color],x-rad,y-rad,rad*2,rad*2)
+ const rad=r*(.72+.36*Math.min(1,(path.length-j)/6))
+ c.drawImage(suit??dots[w.color],x-rad,y-rad,rad*2,rad*2)
  }
  c.shadowBlur=0
  const [x,y]=project(path[0])
@@ -193,6 +216,15 @@ export function renderer(canvas:HTMLCanvasElement,input:Input){
  c.save();c.translate(x,y);c.rotate(Math.PI/4);c.fillStyle=colors[w.color];c.fillRect(-3,-3,6,6);c.strokeStyle='#fff';c.lineWidth=1;c.strokeRect(-3,-3,6,6);c.restore()
  }else{circle(x,y,4,colors[w.color]);ring(x,y,5,'#fff',1.5)}
  if(w===leader)ring(x,y,7+Math.sin(t*.006),'#ffd361',1.4)
+ }
+ if(world.trail&&!self.dead){
+ const [x,y]=project(world.trail.points[0])
+ const u=mx+x*scale,v=my+y*scale
+ for(const p of world.trail.points){
+ const [a,b]=project(p);circle(mx+a*scale,my+b*scale,1.8,'#ffbf37')
+ }
+ ring(u,v,8+Math.sin(t*.006)*2,'#ffe665',2)
+ c.save();c.fillStyle='#fff584';c.font='bold 16px Arial';c.textAlign='center';c.textBaseline='middle';c.fillText('✦',u,v);c.restore()
  }
  c.save();c.translate(mx,my);c.rotate(self.angle);c.beginPath();c.moveTo(8,0);c.lineTo(-5,-5);c.lineTo(-3,0);c.lineTo(-5,5);c.closePath();c.fillStyle='white';c.fill();c.restore()
  if(input.stick.length){const [x,y,u,v]=input.stick;circle(x,y,48,'#ffffff22');ring(x,y,48,'#ffffff99');circle(u,v,19,'#ffffffc9')}

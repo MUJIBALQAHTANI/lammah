@@ -1,15 +1,17 @@
 'use client'
 import {useRef,useState,useEffect,type PointerEvent} from 'react'
-import {Portrait,portraits} from '../Portrait'
-import {colors,dragons,tier,type Worm} from './engine'
+const portraits=['زمرد','جوري','ليان','دانة','الفارس','الأمير','المحارب','الشيخ','لولو','سعد','نور','الطيّار','الصقر','النمر الثلجي','الجمل','الأسد']
+function Portrait({n}:{n:number}){return <span className="portrait" role="img" aria-label={portraits[n]} style={{backgroundPosition:(n%4)*100/3+'% '+Math.floor(n/4)*100/3+'%'}}/>}
+import {colors,dragons,skinColors,tier,type Worm} from './engine'
 import {renderer,unpack,type Frame,type Input} from './draw'
 import './worms.css'
-const labels=['فيروزي','وردي','ذهبي','بنفسجي','أزرق','ليموني','برتقالي','أرجواني','أبيض','أخضر']
+const labels=['العنقاء','الجليد','البرق','المخلب','الكرز','الهلال']
+const pattern=(i:number)=>({backgroundImage:"url('/lammah/scales.jpg')",backgroundSize:'300% 200%',backgroundPosition:(i%3)*50+'% '+Math.floor(i/3)*100+'%'})
 function Badge({i}:{i:number}){
  return <i className="dragonBadge" style={{backgroundPosition:i*50+'% center'}}/>
 }
 export default function Worms(){
- const [name,setName]=useState(''),[pic,pick]=useState(4),[color,tint]=useState(0),[mode,setMode]=useState('loading'),[notice,tell]=useState(''),[muted,mute]=useState(false),[hero,setHero]=useState<Worm>(),[rank,setRank]=useState<Worm[]>([]),[best,record]=useState(0)
+ const [name,setName]=useState(''),[pic,pick]=useState(4),[color,tint]=useState(6),[mode,setMode]=useState('loading'),[notice,tell]=useState(''),[muted,mute]=useState(false),[hero,setHero]=useState<Worm>(),[rank,setRank]=useState<Worm[]>([]),[best,record]=useState(0)
  const canvas=useRef<HTMLCanvasElement>(null),dialog=useRef<HTMLDialogElement>(null),draw=useRef<ReturnType<typeof renderer>|null>(null)
  const control=useRef<Input>({angle:null,boost:false,stick:[]}),pointer=useRef(-1),token=useRef(''),session=useRef(0),timer=useRef(0),previous=useRef<Worm|null>(null)
  const audio=useRef<AudioContext|null>(null),clips=useRef<Record<string,AudioBuffer>>({}),silent=useRef(false)
@@ -32,6 +34,7 @@ export default function Worms(){
  if(data)return a.decodeAudioData(data).then(b=>clips.current[key]=b)
  }).catch(()=>{})
  }
+ const [balance,setBalance]=useState(0)
  const [ping,setPing]=useState(0),[call,show]=useState<{player:Worm,pos:number}>()
  const voice=useRef<AudioBufferSourceNode|null>(null),timeout=useRef(0),speaking=useRef(false)
  function stopVoice(){
@@ -77,7 +80,9 @@ export default function Worms(){
  token.current=crypto.randomUUID();setMode('setup')
  setName(localStorage.wormName||localStorage.viewerName||'')
  pick(Math.max(0,Math.min(15,parseInt(localStorage.lammaAvatar??'4')||0)))
- tint(Math.max(0,Math.min(9,parseInt(localStorage.wormColor)||0)))
+ const saved=Number(localStorage.dragonSuit)
+ tint(skinColors.includes(saved)?saved:6)
+ sessionStorage.dragonKey??=crypto.randomUUID()
  record(Number(localStorage.wormBest)||0);silent.current=localStorage.wormSound==='off';mute(silent.current)
  window.addEventListener('pagehide',leave)
  function release(){control.current.boost=false;control.current.stick=[];pointer.current=-1}
@@ -121,7 +126,7 @@ export default function Worms(){
  pending++
  if(started)schedule()
  try{
- const response=await request(API+'/api/worms',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({op:started?'move':'join',token:ticket,compact:true,blue:true,reuseFood:true,fast:true,patchFood:true,seq:order,...(joining?{name,pic,color}:{}),angle:input.angle,boost:input.boost}),signal:AbortSignal.timeout(joining?8000:4900)})
+ const response=await request(API+'/api/worms',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({op:started?'move':'join',token:ticket,compact:true,blue:true,reuseFood:true,fast:true,patchFood:true,seq:order,...(joining?{name,pic,color,recovery:sessionStorage.dragonKey}:{}),angle:input.angle,boost:input.boost}),signal:AbortSignal.timeout(joining?8000:4900)})
  const s=await response.json() as Frame&{error?:string}
  if(session.current!==id){
  if(joining&&response.ok)leaveBeacon(API+'/api/worms',new Blob([JSON.stringify({token:ticket,op:'leave'})],{type:'application/json'}))
@@ -143,11 +148,12 @@ export default function Worms(){
  if(elapsed>1600&&lastPacket-lastFrame<120&&!s.worms.some(v=>v.id===s.id&&v.dead))return
  lastFrame=lastPacket
  stamp=s.at
+ setBalance(s.trail?.score||0)
  unpack(s)
  const w=s.worms.find(a=>a.id===s.id)
  if(!w)throw Error()
  if(!started){
- started=true;localStorage.wormName=name;localStorage.lammaAvatar=String(pic);localStorage.wormColor=String(color)
+ started=true;localStorage.wormName=name;localStorage.lammaAvatar=String(pic);localStorage.dragonSuit=String(color)
  draw.current?.destroy();draw.current=renderer(canvas.current!,input);setMode('live');sound('launch');schedule()
  }
  if(previous.current&&w.kills>previous.current.kills)sound('roar')
@@ -195,27 +201,29 @@ export default function Worms(){
  {!live&&!lost&&<div className="wSetup">
  <div className="wBar"><a href="/lammah/">حجرة ورقة مقص</a><b>لَمّة ✦</b>{audioButton}</div>
  <div className="wBanner"><div><b>ساحة</b><h1>الديدان</h1><span>سباق بلا نهاية</span></div></div>
- <div className="dragonStrip">{dragons.map((name,i)=><div key={name}><Badge i={i}/><span>{name}<small>{['قاطع الطريق','صيّاد الجواهر','المراوغ'][i]}</small></span></div>)}</div>
+ <div className="dragonStrip">{dragons.map((name,i)=><div key={name}><Badge i={i}/><span>{name}<small>{'خصمك الذكي'}</small></span></div>)}</div>
  <div className="wBox">
- <div className="previewW" style={{color:colors[color]}}>{Array.from({length:7},(_,i)=><i key={i} style={{animationDelay:i*-.16+'s'}}/>)}<Portrait n={pic}/></div>
+ <div className="previewW" style={{color:colors[color]}}>{Array.from({length:7},(_,i)=><i key={i} style={{...pattern(skinColors.indexOf(color)),animationDelay:i*-.16+'s'}}/>)}<Portrait n={pic}/></div>
  <div className="wName"><button onClick={()=>dialog.current?.showModal()}><Portrait n={pic}/> اختر صورتك</button><input disabled={mode!=='setup'} aria-label="اسم اللاعب" placeholder="اسمك في الساحة" maxLength={16} value={name} onChange={e=>setName(e.target.value)}/></div>
  <dialog className="picker" ref={dialog}><h2>اختر شخصيتك</h2><div>{portraits.map((n,i)=><button key={i} aria-label={n} aria-pressed={i===pic} onClick={()=>{pick(i);dialog.current?.close()}}><Portrait n={i}/></button>)}</div><button onClick={()=>dialog.current?.close()}>إغلاق</button></dialog>
- <div className="palette">{colors.map((col,i)=><button key={col} style={{backgroundColor:col}} aria-label={labels[i]} aria-pressed={i===color} onClick={()=>tint(i)}>{i===color?'✓':''}</button>)}</div>
+ <div className="skinTitle">اختر درع التنين</div>
+ <div className="palette">{skinColors.map((col,i)=><button key={col} aria-label={labels[i]} aria-pressed={col===color} onClick={()=>tint(col)}><span style={pattern(i)}/>{labels[i]}</button>)}</div>
  <button className="wGo" disabled={!name.trim()||mode!=='setup'} onClick={play}>{mode==='loading'?'نجهّز اللعبة…':mode==='joining'?'ندخل الساحة…':'العب الآن'}</button>
- <p>تشتد مطاردة المتصدّر عند ٥٠٠ نقطة، وعند ١٠٠٠ تهاجمه التنانين الثلاثة!</p>
+ <p>بعد الهزيمة، العب مجددًا من نفس التبويب واتبع النجمة الذهبية لاستعادة نقاطك.</p>
  <p>وجّه بالماوس أو اسحب بإصبعك. اضغط مطوّلًا للتسريع ⚡</p>
  <p>💎 ثلاث وجبات زرقاء تتجدّد على الخريطة، كل وجبة بـ١٥ نقطة والنجمة بـ٥ نقاط. تجنّب الاصطدام برأسك بجسم منافس. رأس برأس يخسر الاثنان.</p>
- <small>أفضل نتيجة على جهازك {best}  •  ٣ تنانين ذكية</small>
+ <small>أفضل نتيجة على جهازك {best}  •  تنين منافس واحد</small>
  </div></div>}
  {live&&hero&&<div className="wHud">
  <div className="wStats"><b>⭐ {hero.score}　🎯 {hero.kills}</b><small>المركز {rank.findIndex(p=>p.id===hero.id)+1} من {rank.length} · <bdi dir="ltr">{ping?ping+' ms':'…'}</bdi></small></div>
  {call&&<div className="rankCall" role="status"><Portrait n={call.player.pic}/><span>🎙️ {call.player.name}<br/>{call.pos===1?'👑 في الصدارة':'↑ تقدّم للمركز '+call.pos}</span></div>}
  <div className="wRank">{rank.slice(0,3).map((w,i)=><div key={w.id} style={{color:colors[w.color]}}>{w.bot?<Badge i={w.pic}/>:<Portrait n={w.pic}/>}<bdi>{i===0?'👑 ':''}{w.name}</bdi> <strong>{w.score}</strong></div>)}</div>
- <div className={'dragonWatch level'+danger}>{dragons.map((n,i)=><span key={n} className={rank.some(o=>o.bot&&o.pic===i)?'':'out'}><Badge i={i}/></span>)}<b>{['حلبة التنانين','⚡ مطاردة','🔥 هجوم ثلاثي'][danger]}</b></div>
+ <div className={'dragonWatch level'+danger}>{dragons.map((n,i)=><span key={n} className={rank.some(o=>o.bot&&o.pic===i)?'':'out'}><Badge i={i}/></span>)}<b>{['لهيب','⚡ مطاردة','🔥 مطاردة شرسة'][danger]}</b></div>
+ {balance>0&&<div className="trailLabel">✦ أثرك الذهبي · {balance}</div>}
  {hero.shield>0&&<b className="safe">🛡️ حماية البداية</b>}
  <div className="wBtns">{audioButton}<button onClick={leave}>خروج</button></div>
  <button aria-label="تسريع" className="turbo" style={{background:'conic-gradient(#62ffec '+hero.energy+'%,#242342 0)'}} onContextMenu={e=>e.preventDefault()} onPointerDown={e=>{e.currentTarget.setPointerCapture(e.pointerId);control.current.boost=true;sound('launch')}} onLostPointerCapture={()=>control.current.boost=false} onPointerUp={()=>control.current.boost=false} onPointerCancel={()=>control.current.boost=false}><span>⚡</span></button>
  </div>}
- {lost&&hero&&<div className="lost"><div><Portrait n={hero.pic}/><h1>محاولة حلوة يا {hero.name}!</h1><p>اصطدمت بـ {hero.dead}</p><h2>⭐ {hero.score} نقطة　🎯 {hero.kills} إقصاء</h2><p>أفضل نتيجة لك {best}</p><button className="wGo" onClick={play}>العب مجددًا</button><button onClick={leave}>تغيير الشخصية واللون</button></div></div>}
+ {lost&&hero&&<div className="lost"><div><Portrait n={hero.pic}/><h1>محاولة حلوة يا {hero.name}!</h1><p>اصطدمت بـ {hero.dead}</p><h2>⭐ {hero.score} نقطة　🎯 {hero.kills} إقصاء</h2><p>أفضل نتيجة لك {best}</p>{balance>0&&<p style={{color:"#ffdc77"}}>✦ المس أثرك الذهبي بعد العودة لاستعادة {balance} نقطة</p>}<button className="wGo" onClick={play}>العب مجددًا</button><button onClick={leave}>تغيير الشخصية واللون</button></div></div>}
  {notice&&<aside>{notice}</aside>}</div>
 }
