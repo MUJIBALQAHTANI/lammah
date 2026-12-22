@@ -39,3 +39,12 @@ body{padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-i
 .hero.crown .victor h1{background:#230c39b8;border-radius:.5em;padding:0 .35em}
 .wormLink{display:flex;justify-content:center;align-items:center;gap:18px;background:linear-gradient(90deg,#0f083644,#180d49df 32%,#180d49df 68%,#0f083644),url(/lammah/worms.jpg) center 57%/cover;color:white;border:1px solid #8e77ff;text-decoration:none;min-height:58px;border-radius:18px;margin:0 auto 12px;font-size:20px;grid-column:1/-1;text-shadow:0 1px 5px black}.wormLink span{background:#67f5d6;color:#181038;padding:6px 12px;border-radius:18px;font-size:15px;text-shadow:none}
 @media(max-height:530px) and (orientation:landscape){.wormLink{grid-row:4}}
+.duelActions{display:flex;gap:12px;justify-content:center;align-items:center;margin:15px auto;flex-wrap:wrap}
+.duelActions .rematch{font-size:20px;animation:againGlow 1.1s ease-in-out infinite alternate}
+@keyframes againGlow{to{box-shadow:0 4px #b75433,0 0 24px #ffbc4777}}
+.clash{position:absolute;inset:0;pointer-events:none;background:radial-gradient(circle,transparent 24%,#ffb34644 25%,transparent 30%),linear-gradient(105deg,#497aff55,transparent 43%,transparent 57%,#f3387155);animation:roundFlash .9s ease-out both}
+@keyframes roundFlash{from{opacity:1;transform:scale(.5)}to{opacity:0;transform:scale(1.65)}}
+.hero.faceoff .time{color:#ffdf75;font-size:min(19cqw,44cqh);line-height:1;text-shadow:0 4px #c54a20,0 0 26px #ffb429;animation:countImpact .65s ease-out}
+@keyframes countImpact{from{transform:scale(1.7);opacity:.25}40%{transform:scale(.9)}to{transform:scale(1)}}
+.faceoff .fighter{filter:drop-shadow(0 0 13px #ffdb7a)}
+@media(prefers-reduced-motion:reduce){.clash,.hero.faceoff .time,.duelActions .rematch{animation:none}}

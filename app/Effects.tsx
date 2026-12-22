@@ -75,7 +75,11 @@ export default function Effects(p:Props){
  if(last.round!==p.round||!last.live){a.stop();a.play('launch',.32,1.3)
  if(p.left>=8){a.play(['readyB','start','ready','startB'][p.round%4],1)
  a.play('anthem',.26,2);a.play('chant',.38,1,1,.95)}}
- if(!last.chosen&&p.chosen)a.play('pick',.24,.74,1.3)
+ if(p.left>10&&p.left!==last.left)a.play('bell',.25,.46,1+(13-p.left)*.22)
+ if(p.left===10&&last.left>10){
+  a.play('hit',.31,.7);a.play('crowd',.32,1.4,1.15)
+ }
+ if(!last.chosen&&p.chosen){a.play('pick',.24,.74,1.3);a.play('bell',.12,.38,1.65,.14)}
  if(p.left<=5&&last.left>5&&p.left>0){
  a.play('roll',.28,p.left,1,0,6-p.left)
  if(p.left>=4)a.play('five',1,1.3,1.06)
