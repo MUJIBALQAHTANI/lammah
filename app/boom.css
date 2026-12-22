@@ -35,11 +35,11 @@
 .bPawn{width:7%;transition:top 60ms linear,left 60ms linear;text-align:center}
 .bPawn .bFace{width:100%;margin:0;background:#221337}
 .bPawn em{font-size:calc(var(--side)*.023)}
-.bPawn b,.bPawn span{position:absolute;left:50%;transform:translateX(-50%);white-space:nowrap}
+.bPawn b,.bPawn>span{position:absolute;left:50%;transform:translateX(-50%);white-space:nowrap}
 .bPawn b{top:100%;font-size:clamp(10px,1.8vw,14px);padding:1px 4px;background:#060619d6;border-radius:8px;max-width:19vw;overflow:hidden}
-.bPawn span{bottom:90%;font-size:calc(var(--side)*.06);filter:drop-shadow(0 0 6px orange)}
-.self{z-index:3}.self b{background:#60ffef;color:#001837}.self i{outline:3px solid cyan}
-.carrier{z-index:2}.carrier i{background:red;animation:bPulse .43s infinite alternate}
+.bPawn>span{bottom:90%;font-size:calc(var(--side)*.06);filter:drop-shadow(0 0 6px orange)}
+.self{z-index:3}.self b{background:#60ffef;color:#001837}.self .bFace{outline:3px solid cyan}
+.carrier{z-index:2}.carrier .bFace{background:red;animation:bPulse .43s infinite alternate}
 @keyframes bPulse{to{filter:drop-shadow(0 0 12px red);transform:scale(1.22)}}
 .bBurst{font-size:calc(var(--side)*.17);animation:bBurst .95s ease-out both;z-index:5}
 @keyframes bBurst{from{transform:translate(-50%,-50%) scale(.2)}to{transform:translate(-50%,-50%) scale(2.2) rotate(35deg);opacity:0;filter:drop-shadow(0 0 30px orange)}}
@@ -58,7 +58,59 @@
 @keyframes bFlash{0%{transform:translateX(-50%) scale(.25)}18%{transform:translateX(-50%) scale(1.1)}100%{top:26%;opacity:0}}
 .bBurst i{position:absolute;top:50%;left:50%;width:3%;height:15%;background:#ffed73;box-shadow:0 0 10px #ff5800;animation:bSpark .72s ease-out both}
 @keyframes bSpark{to{transform:translateY(-1.2em);opacity:0}}
-.carrier span{animation:bFuse .35s infinite alternate;transform-origin:center bottom}
+.carrier>span{animation:bFuse .35s infinite alternate;transform-origin:center bottom}
 @keyframes bFuse{to{filter:drop-shadow(0 0 8px #ff6323);transform:translateX(-50%) rotate(-18deg) scale(1.3)}}
-@media(prefers-reduced-motion:reduce){.bNotice,.bRain,.bBurst{display:none}.carrier span{animation:none}}
+@media(prefers-reduced-motion:reduce){.bNotice,.bRain,.bBurst{display:none}.carrier>span{animation:none}}
 @media(orientation:landscape) and (max-height:610px){.bMatch{--side:calc(100dvh - 98px)}.bMatch>p{position:absolute;right:1%;width:20vw;top:42%}}
+
+/* Volcano stadium */
+.boom{background:linear-gradient(#08051d30,#09051c55),url(/lammah/colosseum.jpg) center/100% 100% no-repeat,#110826}
+.bNav{max-width:1160px;padding:0 6px}
+.bMixer{display:flex;gap:6px;direction:ltr}
+.bMixer button,.bNav a{background:#110d2ce8;border-color:#e3ab724f}
+.bMixer button{width:40px;height:40px;padding:0;font-size:19px}
+.bMixer button[aria-pressed=true]{background:#271338;color:#ffdb80;box-shadow:none;border-color:#ffcc8055}
+.bMixer button[aria-pressed=false]{color:#99869d;text-decoration:line-through}
+.bPoster small{position:absolute;top:3%;right:3%;padding:7px 13px;border:1px solid #f9ae5d88;border-radius:20px;color:#ffde98;background:#230f32}
+.bPoster>div{box-shadow:0 0 0 2px #ffc66b,0 0 0 7px #321537,0 0 0 8px #ffac5d77,0 14px 70px #ff642160}
+.bPanel,.bRoom{background:linear-gradient(135deg,#30153bfa,#140d29fa 67%);box-shadow:0 0 0 4px #14082788,inset 0 0 28px #f5734721,0 18px 55px #080420aa;border-color:#e1aa6399}
+.bIdentity{display:flex;gap:13px;align-items:center;text-align:right;color:#ffcd91;font-size:14px;margin-bottom:14px;border-bottom:1px solid #ffc46633;padding-bottom:12px}
+.bIdentity strong{font:normal 25px/1.1 Lalezar;color:white}
+.bPanel input{border-radius:14px}
+.bHow{font-size:14px;line-height:1.75;margin:8px;color:#ffdfaa}
+.bHow summary{cursor:pointer}
+.bClock{font:normal 32px Lalezar;color:#ffda80}
+.bClock b{display:grid;place-content:center;width:clamp(94px,18vh,155px);aspect-ratio:1;margin:auto;border-radius:50%;background:radial-gradient(#64234c,#150720);border:4px solid #ffce78;font:normal clamp(70px,14vh,122px)/1 Lalezar;text-shadow:0 5px #b33b20;box-shadow:0 0 42px #ff542b99,inset 0 0 26px #ff662b;animation:bCount .95s ease-out}
+@keyframes bCount{from{transform:scale(.68);filter:brightness(2)}35%{transform:scale(1.08)}}
+.bMatch{--side:min(90vw,calc(100dvh - 265px),810px);margin:auto}
+.bInfo{padding:0 12px;border-radius:14px;background:#100a25dc;border:1px solid #ffb66944}
+.bPressure{display:flex;align-items:center;justify-content:center;gap:12px;height:32px;color:#ffdf97;font:normal 19px Lalezar}
+.bPressure i{width:min(16vw,110px);height:4px;background:linear-gradient(90deg,currentColor,transparent);border-radius:10px}
+.bPressure i:last-child{transform:scaleX(-1)}
+.danger1 .bPressure{color:#ff9447}
+.danger2 .bPressure{color:#fff0cf;text-shadow:0 0 10px red}
+.danger2 .bPressure i{background:#ff563c;box-shadow:0 0 12px red;animation:bCount .42s infinite}
+.bMiniBomb{display:block;width:calc(var(--side)*.081);aspect-ratio:1;clip-path:circle(49%);background:url(/lammah/boom.jpg) left center/200% 100%}
+.bPawn.carrier>span{bottom:106%}
+.bPawn.carrier{z-index:4}
+.bArena:before{box-shadow:0 0 0 3px #fdb86488,0 0 50px #ff53217a}
+.bPod>div{min-width:24%;border:1px solid #ffcb7755}
+.bPod>div:first-child{border-color:#ffc44c;box-shadow:0 0 32px #ffb03344;background:linear-gradient(#9c5426,#381535)}
+@media(max-width:780px){
+.boom{background-size:auto,156% 100%}
+.bNav{padding:0}.bNav a{font-size:13px;padding:9px}.bMixer button{width:36px;height:36px}
+.bPoster small{display:none}.bPoster>div{width:125px;height:125px;top:7%}
+.bPoster{height:135px}.bSetup{margin:8px auto}.bPanel{margin-top:10px}
+.bIdentity{margin-bottom:10px;padding-bottom:8px}.bIdentity .bFace{width:43px}
+.bIdentity strong{font-size:21px}.bPics{margin:12px 0}
+.bPanel h3{margin-top:10px}.bMatch{margin-top:3vh}
+.bPod{gap:6px}.bPod>div{max-width:32%;font-size:13px;overflow-wrap:anywhere;padding:4px}.bPod>div:first-child i{width:58px}
+}
+@media(max-width:375px){.bPoster>div{width:100px;height:100px}.bPoster{height:112px}.bPoster b{font-size:11px}}
+@media(orientation:landscape) and (max-height:610px){
+.bMatch{margin:0 auto;--side:calc(100dvh - 107px)}
+.bPressure{height:24px;font-size:15px}.bInfo{font-size:11px;padding:0 4px}.bInfo strong{font-size:13px}
+.boom{background-size:auto,100% 100%}.bMatch .bArena{margin:0 auto}
+}
+
+.bMatch>p{background:#130b26e6;padding:6px;border-radius:12px;max-width:330px}
