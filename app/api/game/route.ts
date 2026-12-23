@@ -36,6 +36,7 @@ export async function POST(req:Request){
  if(['presence','signal','leave'].includes(op)){
  if(typeof body.tab!=='string'||!/^[-a-f0-9]{36}$/.test(body.tab))return reply({},400)
  const id=await hash('public-'+key+body.tab)
+ if(body.room==='training')return reply(await presence(env.trainingDB,body,id,'viewer',''))
  if(body.room==='boom')return reply(await presence(env.bombDB,body,id,'viewer',''))
  return reply(await presence(db,body,id,admin?'leader':me>=0?'player':'viewer',s.seats[me]?.name||''))
  }

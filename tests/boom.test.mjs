@@ -37,3 +37,38 @@ test('20 slots, spectator, shield, dash, pass, hidden timer and winner',t=>{
  assert.equal(state().leaders[0].points,1)
  players.forEach(p=>p.emit('close'))
 })
+
+test('optional trio is isolated, moves and survives replay without duplicate bots',t=>{
+ const dir=mkdtempSync(join(tmpdir(),'lammah-boom-'))
+ t.after(()=>rmSync(dir,{recursive:true,force:true}))
+ const outfile=join(dir,'game.cjs')
+ buildSync({entryPoints:['boomServer.ts'],bundle:true,outfile,platform:'node'})
+ const {boom,step}=createRequire(import.meta.url)(outfile)
+ let now=Date.now()
+ t.mock.method(Date,'now',()=>now)
+ function run(n){for(let i=0;i<n;i++){now+=25;step(now)}}
+ function connectPlayer(name,bots,watch=false){
+ const ws=Object.assign(new EventEmitter(),{readyState:1,bufferedAmount:0,send(x){this.frame=JSON.parse(x)}})
+ boom(ws,{op:'join',name,bots,watch})
+ return ws
+ }
+ const viewer=connectPlayer('ريان',true,true),classic=connectPlayer('نايف',false)
+ run(12);assert.equal(viewer.frame.remaining,0)
+ const p=connectPlayer('نايف',true)
+ run(12)
+ assert.equal(p.frame.phase,'count');assert.equal(p.frame.remaining,4)
+ assert.equal(p.frame.humans,1);assert.equal(p.frame.count,2)
+ assert.equal(classic.frame.remaining,1);assert.equal(classic.frame.phase,'wait')
+ const bots=()=>p.frame.players.filter(q=>q.id<0)
+ assert.deepEqual(bots().map(q=>q.name),['صقر','نورة','برق'])
+ assert.equal(new Set(bots().map(q=>q.pic)).size,3)
+ run(198);const before=bots();run(8)
+ assert.equal(p.frame.phase,'play')
+ assert(bots().every((b,i)=>b.x!==before[i].x||b.y!==before[i].y))
+ for(let i=0;i<1800&&p.frame.phase!=='end';i++)run(1)
+ assert.equal(p.frame.podium.length,3);assert.equal(p.frame.leaders.length,0)
+ run(320);assert.equal(p.frame.phase,'wait')
+ boom(p,{op:'ready'});run(10);assert.equal(bots().length,3)
+ p.emit('close');run(10);assert.equal(viewer.frame.remaining,0)
+ viewer.emit('close');classic.emit('close')
+})

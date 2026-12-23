@@ -25,4 +25,4 @@ function batch(queries:ReturnType<typeof prepare>[]){
 }
 return {prepare,batch}
 }
-export const env={DB:database(),bombDB:database()}
+export const env={DB:database(),bombDB:database(),trainingDB:database()}

@@ -156,3 +156,11 @@
 @media(max-height:500px){.inBattle .bInfo strong,.inBattle .bPressure{font-size:15px}.inBattle .bDock .bSkill{font-size:16px;min-height:38px}.inBattle .bNav a{padding:7px}.bDock .bReplay{font-size:16px}}
 @media(max-width:370px){.bDock .bChat summary{font-size:12px;padding:10px 6px}.bPad{max-height:70px}}
 .boom .portrait{background-image:var(--boom-faces,url(/lammah/avatars.jpg))}.inBattle .bNav{margin:0 auto}
+
+.bPanel .botToggle{justify-content:flex-start;gap:10px;text-align:right;cursor:pointer;border-radius:17px;border:1px solid #896285;padding:10px;background:#160c29;margin:10px auto}
+.botToggle:has(:checked){border-color:#ffc26b;background:linear-gradient(110deg,#451931,#291231)}
+.bPanel .botToggle input{width:23px;height:23px;margin:0;accent-color:#ffc474;cursor:pointer;flex:none}
+.botToggle small{display:block;font-size:12px;margin-top:4px;color:#efceff}
+.botToggle div{margin-right:auto;display:flex;padding-left:6px}
+.botToggle .portrait{width:clamp(25px,7vw,39px);margin-left:-6px;box-shadow:0 0 0 2px #ffce85}
+.botExit{color:#ffda91;font-size:14px}
