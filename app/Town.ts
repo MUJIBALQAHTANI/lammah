@@ -1,3 +1,4 @@
+import {ignite} from './Fuse'
 import {houses,hedges,hits,clear} from './lanes'
 import * as T from 'three'
 import {RoundedBoxGeometry} from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
@@ -162,8 +163,9 @@ export function mount(canvas:HTMLCanvasElement,overlay:HTMLCanvasElement,state:a
  }
  const line=new T.Mesh(new T.RingGeometry(.98,1,128),new T.MeshBasicMaterial({color:0x22fdea,side:T.DoubleSide}))
  line.rotation.x=-Math.PI/2;line.position.y=.06;scene.add(line)
+ const flame=ignite(scene,camera)
  const figures=new Map<number,ReturnType<typeof person>>()
- let w=0,h=0,raf=0,prev=performance.now(),first=true,lastEvent=0,burst=0,bx=0,bz=0
+ let w=0,h=0,raf=0,prev=performance.now(),first=true
  const ground=new T.Vector3(),v=new T.Vector3(),focus=new T.Vector3()
  function draw(t:number){
  raf=requestAnimationFrame(draw)
@@ -211,9 +213,9 @@ export function mount(canvas:HTMLCanvasElement,overlay:HTMLCanvasElement,state:a
  f.bomb.scale.setScalar(.95+Math.sin(t*.012)*.1)
  }
  focus.lerp(figures.get(player.id)!.root.position,1-Math.exp(-dt/38))
- const back=w<h?15:13
- camera.position.set(focus.x+sn*back,11.4,focus.z+cs*back)
- camera.lookAt(focus.x-sn*7,1.6,focus.z-cs*7)
+ const back=w<h?21:18
+ camera.position.set(focus.x+sn*back,16.5,focus.z+cs*back)
+ camera.lookAt(focus.x-sn*8,1.8,focus.z-cs*8)
  const eye={x:camera.position.x*10,y:camera.position.z*10}
  const hero={x:focus.x*10,y:focus.z*10}
  // Hide only buildings between the chase camera and its subject.
@@ -230,6 +232,8 @@ export function mount(canvas:HTMLCanvasElement,overlay:HTMLCanvasElement,state:a
  for(const f of figures.values()){
  if(f.root.visible&&f.root.position.distanceTo(ground.copy(camera.position).setY(0))<7)f.root.visible=false
  }
+ const carrier=figures.get(s.holder)
+ flame(t,dt,s,carrier?.root.visible?carrier.bomb:undefined)
  renderer.render(scene,camera)
  ctx.clearRect(0,0,w,h);ctx.textAlign='center';ctx.font='bold 14px Arial';ctx.direction='rtl'
  const r=Math.min(55,h*.112,w*.115),mx=w-r-14,my=r+(h<490?55:98)
@@ -246,7 +250,7 @@ export function mount(canvas:HTMLCanvasElement,overlay:HTMLCanvasElement,state:a
  for(const p of s.players){
  const f=figures.get(p.id)!,pos=f.root.position,b=p.id===s.holder
  const self=p.id===me.current
- v.copy(pos);v.y=(b?9.1:6.25)+f.body.position.y;v.project(camera)
+ v.copy(pos);v.y=(b?12:6.25)+f.body.position.y;v.project(camera)
  if(f.root.visible&&clear(hero,p)&&v.z<1&&v.z>-1&&Math.abs(v.x)<1){
  const y=(1-v.y)*h/2
  const label=(b?'💣 ':'')+(self?'أنت':p.name)+(p.fx>=0?' '+['⚡','❄️','🛡️','👻','🧊'][p.fx]:'')
@@ -259,15 +263,6 @@ export function mount(canvas:HTMLCanvasElement,overlay:HTMLCanvasElement,state:a
  const k=(r-6)/(s.radius/10)
  dot(mx+(pos.x*cs-pos.z*sn)*k,my+(pos.x*sn+pos.z*cs)*k,b?5:3.4,b?'#ff5444':self?'#30fafa':'#ffdf91')
  }
- if(s.event?.kind==='blast'&&s.event.id!==lastEvent){lastEvent=s.event.id;burst=t;bx=s.event.x/10;bz=s.event.y/10}
- if(burst&&t-burst<850){
- v.set(bx,2,bz).project(camera)
- if(v.z<1){
- const u=(t-burst)/850
- ctx.globalAlpha=1-u
- for(let i=0;i<40;i++)dot((1+v.x)*w/2+Math.sin(i*9)*u*(64+i*3),(1-v.y)*h/2+Math.cos(i*9)*u*(64+i*3),14*(1-u),i%2?'#fff679':'#ff5311')
- ctx.globalAlpha=1
- }}
  }
  raf=requestAnimationFrame(draw)
  return ()=>{cancelAnimationFrame(raf);scene.traverse(o=>{if(o instanceof T.Mesh){o.geometry.dispose();o.material.map?.dispose();o.material.dispose();if(o instanceof T.InstancedMesh)o.dispose()}});badges.dispose();renderer.dispose()}
@@ -398,10 +393,12 @@ function actors(scene:T.Scene,me:{current:number},mesh:ReturnType<typeof shapes>
  mesh(arm,'round',skin,0,-1.35,0,.54,.51,.7)
  }
  const bomb=new T.Group();body.add(bomb);bomb.position.y=6.75
- mesh(bomb,'ball',0x31173a,0,0,0,1.98,1.98,1.98)
- mesh(bomb,'ball',0xffe494,-.36,.53,-.73,.23,.32,.22)
+ const shell=new T.Mesh(new T.SphereGeometry(.99,24,16),new T.MeshStandardMaterial({color:0x292138,roughness:.36,metalness:.23}))
+ bomb.add(shell)
+ const band=new T.Mesh(new T.TorusGeometry(.986,.048,6,32),new T.MeshStandardMaterial({color:0xd28b42,metalness:.5,roughness:.38}))
+ band.rotation.x=Math.PI/2;bomb.add(band)
  mesh(bomb,'tube',0xff9229,0,.96,0,.62,.39,.62)
- mesh(bomb,'ball',0xff4b1f,0,1.42,0,.48,.48,.48)
+
  root.position.set(p.x/10,0,p.y/10);body.rotation.y=Math.atan2(-p.x,-p.y)
  return {root,body,limbs,bomb,shadow,skirt,step:0}
  }
