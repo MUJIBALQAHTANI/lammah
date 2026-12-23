@@ -1,3 +1,4 @@
+import {houses,outer} from './lanes'
 import BoomHelp from './BoomHelp'
 import {score,warmScore} from './boomScore'
 import {useState,useEffect,useRef} from 'react'
@@ -15,13 +16,15 @@ export default function Boom(){
  const [flat,Flat]=useState(false),[wins,Wins]=useState<Record<number,number>>({})
  const yaw=useRef(0),canvas=useRef<HTMLCanvasElement>(null),overlay=useRef<HTMLCanvasElement>(null)
  const cameraDrag=useRef<{id:number,x:number}|null>(null)
+ const steering=useRef<number|null>(null),manual=useRef(0)
  function walk(x:number,y:number){
- const a=yaw.current
+ const a=steering.current??=yaw.current
  move.current={x:x*Math.cos(a)+y*Math.sin(a),y:y*Math.cos(a)-x*Math.sin(a)}
  }
  function turn(e:any){
  const drag=cameraDrag.current
  if(!drag||drag.id!==e.pointerId)return
+ manual.current=performance.now()+1450
  yaw.current-=(e.clientX-drag.x)*.008
  drag.x=e.clientX
  }
@@ -37,8 +40,8 @@ export default function Boom(){
  const dx=e.clientX-r.left-r.width/2,dy=e.clientY-r.top-r.height/2
  const d=Math.max(r.width*.29,Math.hypot(dx,dy))
  walk(dx/d,dy/d)
- el.style.setProperty('--dx',move.current.x*55+'%')
- el.style.setProperty('--dy',move.current.y*55+'%')
+ el.style.setProperty('--dx',dx/d*55+'%')
+ el.style.setProperty('--dy',dy/d*55+'%')
  }
  const sock=useRef<WebSocket>(),me=useRef(0),soundtrack=useRef<ReturnType<typeof score>>(),arena=useRef<HTMLDivElement>(null)
  const move=useRef({x:0,y:0}),last=useRef<any>({})
@@ -97,8 +100,8 @@ export default function Boom(){
  const p=g.players.find((p:any)=>p.id===me.current)
  if(!p)return
  const x=e.clientX-r.left,y=e.clientY-r.top
- const dx=e.pointerType==='mouse'?x-r.width*(.5+p.x/1000):x-stick.x
- const dy=e.pointerType==='mouse'?y-r.height*(.5+p.y/1000):y-stick.y
+ const dx=e.pointerType==='mouse'?x-r.width*(.5+p.x/(outer*2.1)):x-stick.x
+ const dy=e.pointerType==='mouse'?y-r.height*(.5+p.y/(outer*2.1)):y-stick.y
  const d=Math.max(18,Math.hypot(dx,dy))
  walk(dx/d,dy/d)
  }
@@ -108,18 +111,20 @@ export default function Boom(){
  const distance=(q:any)=>Math.hypot(q.x-self.x,q.y-self.y)
  const target=mine?g.players.filter((q:any)=>q!==self).sort((a:any,b:any)=>distance(a)-distance(b))[0]:h
  if(!target)return
+ manual.current=performance.now()+1150
  const old=yaw.current
  yaw.current=Math.atan2(self.x-target.x,self.y-target.y)
+ steering.current=yaw.current
  const {x,y}=move.current
  walk(x*Math.cos(old)-y*Math.sin(old),x*Math.sin(old)+y*Math.cos(old))
  }
- function stop(){pad.current?.style.removeProperty("--dx");pad.current?.style.removeProperty("--dy");move.current={x:0,y:0};J(null)}
+ function stop(){steering.current=null;pad.current?.style.removeProperty("--dx");pad.current?.style.removeProperty("--dy");move.current={x:0,y:0};J(null)}
  const play=g?.phase==='play',mine=g?.holder===me.current,h=g?.players.find((p:any)=>p.id===g.holder)
  useEffect(()=>{
  if(!play||flat){yaw.current=0;return}
  let closed=false,release:(()=>void)|undefined
  loadTown().then(mod=>{
- if(!closed)release=mod.mount(canvas.current,overlay.current,last,me,yaw)
+ if(!closed)release=mod.mount(canvas.current,overlay.current,last,me,yaw,manual)
  }).catch(()=>{if(!closed)Flat(true)})
  return()=>{closed=true;release?.();cameraDrag.current=null}
  },[play,flat])
@@ -180,16 +185,18 @@ export default function Boom(){
  }
  }} onPointerUp={e=>{cameraDrag.current=null;if(e.pointerType==='mouse')stop()}} onPointerCancel={()=>{cameraDrag.current=null;stop()}}/>
  <canvas ref={overlay}/>
+ {g.alive&&<button className="townJump" aria-label="قفز" onPointerDown={()=>send({...move.current,jump:true})} onClick={e=>{if(!e.detail)send({...move.current,jump:true})}}>↑</button>}
  {g.alive&&<button className="townAim" onClick={aim}>◎ وجّهني</button>}
  <div className="townStart">GO!<small>المزاحمية</small></div>
  {g.event&&g.event.kind!=="fuse"&&<div className="townEvent" key={g.event.id}>{g.event.kind==='blast'?'💥 خرج '+g.event.name:'💣 القنبلة مع '+g.event.name}</div>}
  </div>:<div ref={arena} className={'bArena heat'+g.heat} onPointerDown={e=>{e.currentTarget.setPointerCapture(e.pointerId);const r=e.currentTarget.getBoundingClientRect();J({x:e.clientX-r.left,y:e.clientY-r.top});if(e.pointerType==='mouse')control(e)}}
  onPointerMove={e=>{if(stick||e.pointerType==='mouse')control(e)}} onPointerUp={stop} onPointerCancel={stop} onPointerLeave={stop}>
  {g.event&&<div className="bNotice" key={g.event.id}>{g.event.kind==='blast'?'💥 خرج '+g.event.name:'💣 القنبلة مع '+g.event.name}</div>}
- <div className="bRing"  style={{width:g.radius/5+'%'}}/>
- {g.players.map((p:any)=><div key={p.id} className={'bPawn '+(p.id===g.holder?'carrier ':'')+(p.id===me.current?'self':'')} style={{left:50+p.x/10+'%',top:50+p.y/10+'%'}}>
+ {houses.map((b,i)=><div className="laneBlock" key={i} style={{left:50+b.x*50/(outer*1.05)+'%',top:50+b.y*50/(outer*1.05)+'%'}}/>)}
+ <div className="bRing"  style={{width:100*g.radius/(outer*1.05)+'%'}}/>
+ {g.players.map((p:any)=><div key={p.id} className={'bPawn '+(p.id===g.holder?'carrier ':'')+(p.id===me.current?'self':'')} style={{left:50+p.x*50/(outer*1.05)+'%',top:50+p.y*50/(outer*1.05)+'%'}}>
  <Face p={p}/><b>{p.id===me.current?'أنت':p.id<0?'🤖 '+p.name:p.name}</b><span>{p.id===g.holder?<i className="bMiniBomb"/>:p.fx>=0?['⚡','❄️','🛡️','👻','🧊'][p.fx]:''}</span></div>)}
- {g.event?.kind==='blast'&&<div key={g.event.id} className="bBurst" style={{left:50+g.event.x/10+'%',top:50+g.event.y/10+'%'}}>💥{Array.from({length:24},(_,i)=><i key={i} style={{rotate:i*15+'deg'}}/>)}</div>}
+ {g.event?.kind==='blast'&&<div key={g.event.id} className="bBurst" style={{left:50+g.event.x*50/(outer*1.05)+'%',top:50+g.event.y*50/(outer*1.05)+'%'}}>💥{Array.from({length:24},(_,i)=><i key={i} style={{rotate:i*15+'deg'}}/>)}</div>}
  {stick&&<div className="bStick" style={{left:stick.x,top:stick.y}}/>}
  </div>}
  </div>}
