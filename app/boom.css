@@ -164,3 +164,37 @@
 .botToggle div{margin-right:auto;display:flex;padding-left:6px}
 .botToggle .portrait{width:clamp(25px,7vw,39px);margin-left:-6px;box-shadow:0 0 0 2px #ffce85}
 .botExit{color:#ffda91;font-size:14px}
+.boom:not(.inBattle){background:linear-gradient(#0c13283b,#1c123da8),url(/lammah/muzahimiyah.jpg) center/cover}
+.townScore{background:#15203ceb;border:1px solid #ffce7a;color:#ffdf96;padding:8px 14px;border-radius:18px;width:max-content;margin:0 auto;font:bold 15px Arial}
+.inBattle .townScore{position:fixed;z-index:7;left:50%;transform:translateX(-50%);top:var(--roof);pointer-events:none}
+.inTown .bNav{position:fixed;max-width:none;top:var(--roof);left:0;z-index:6;pointer-events:none}
+.inTown .bNav b{display:none}
+.inTown .bNav>*{pointer-events:auto}
+.boom.inTown .bMatch{position:fixed;inset:0;margin:0;width:100%;height:100%;max-width:none}
+.townView,.townView canvas{display:block;position:absolute;inset:0;width:100%;height:100%;touch-action:none}
+.townView canvas:first-child{background:#ffc591 url(/lammah/muzahimiyah.jpg) repeat-x center 74%/auto 140%;cursor:crosshair}
+.townView canvas+canvas{pointer-events:none}
+.inTown .bMatch .bInfo,.inTown .bMatch .bPressure{position:absolute;z-index:3;top:calc(44px + var(--roof));right:50%;transform:translateX(50%);width:max-content;max-width:74vw;pointer-events:none;border-radius:15px;padding:1px 12px;min-height:28px}
+.inTown .bInfo strong{font-size:17px;margin:2px}
+.inTown .bMatch .bPressure{top:calc(79px + var(--roof));left:auto;font:normal 16px Lalezar;background:#182235cd}
+.inTown .bInfo span,.inTown .bPressure i{display:none}
+.inTown .danger2 .bPressure{background:#ae2234}
+.inTown .bDock{position:absolute;z-index:5;bottom:var(--floor);left:50%;transform:translateX(-50%);width:96%;max-width:1200px;background:none;border:none;box-shadow:none;justify-content:space-between;pointer-events:none;padding-inline:max(6px,env(safe-area-inset-left),env(safe-area-inset-right))}
+.inTown .bDock>*{pointer-events:auto}
+.inTown .bPad{background:radial-gradient(#16143677,#161435bb);box-shadow:inset 0 0 0 3px #fff9,0 3px 14px #08042155}
+.inTown .bChat[open]{bottom:0}
+.inTown .bDock .bSkill{width:auto;min-width:90px;padding:12px 16px;max-width:34vw}
+.townStart,.townEvent{pointer-events:none;position:absolute;top:28%;left:50%;transform:translate(-50%,-50%);font:1000 italic clamp(62px,11vw,120px) Arial;color:#ffdd55;text-shadow:0 5px #bd410d,0 9px 0 #3a1633,0 0 24px #ff6815;animation:launchTown 1.25s both;direction:ltr}
+.townStart small{display:block;font:normal 29px Lalezar;color:white;text-shadow:0 2px 6px #160e32}
+.townEvent{font:normal 23px Lalezar;direction:rtl;color:white;text-shadow:0 2px 5px black;white-space:nowrap;top:35%}
+@keyframes launchTown{0%{opacity:.1;scale:.7}24%,70%{opacity:1;scale:1}100%{opacity:0;scale:1.18}}
+@media(max-width:400px){.inBattle .townScore{font-size:12px;padding:8px}.inTown .bNav a{font-size:12px;padding:8px}.inTown .bDock .bSkill{padding:9px 5px;min-width:74px}.inTown .bChat summary{font-size:12px;padding:10px 4px}}
+@media(max-height:490px){.inTown .bMatch .bPressure{right:auto;left:14px;transform:none;top:62px}.townStart{top:41%}}
+.inTown .bMatch .bPressure strong{font:normal 16px Lalezar;color:#ffdc91}
+.inTown .townAim{position:absolute;right:max(13px,env(safe-area-inset-right));bottom:calc(var(--dock) + var(--floor) + 14px);font:normal 18px Lalezar;background:#101836ce;border:1px solid #ffcf77;color:white;padding:7px 16px;touch-action:manipulation}
+.inTown .townEvent{top:22%;font-size:18px}
+@media(max-height:500px){.inTown .townAim{bottom:calc(var(--dock) + var(--floor) + 2px);font-size:14px;padding:6px 9px}.inTown .townEvent{top:33%}}
+@media(prefers-reduced-motion:reduce){.townStart,.townEvent{animation:none;display:none}}
+
+@media(max-width:430px){.inTown .expandTown{position:absolute;left:10px;top:46px}.inTown .bMixer{direction:ltr}}
+@media(max-width:350px){.inTown .bNav a{font-size:10px}.inTown .bMixer{gap:2px}}
