@@ -64,12 +64,8 @@ export function mount(canvas:HTMLCanvasElement,overlay:HTMLCanvasElement,state:a
  scene.fog=new T.FogExp2(0xffdba5,.008)
  scene.add(new T.HemisphereLight(0xfff6e9,0xffcab3,1.85))
  const sun=new T.DirectionalLight(0xffe6b5,2.1);sun.position.set(-40,50,12);scene.add(sun)
- const geo={cube:new T.BoxGeometry(),round:new RoundedBoxGeometry(1,1,1,2,.14),ball:new T.SphereGeometry(.5,16,12),tube:new T.CylinderGeometry(.5,.5,1,12),leaf:new T.IcosahedronGeometry(.5,0)}
- const mats=new Map<number,T.MeshLambertMaterial>()
- function mesh(parent:T.Object3D,k:keyof typeof geo,col:number,x:number,y:number,z:number,w:number,h:number,d:number){
- if(!mats.has(col))mats.set(col,new T.MeshLambertMaterial({color:col}))
- const obj=new T.Mesh(geo[k],mats.get(col));obj.position.set(x,y,z);obj.scale.set(w,h,d);parent.add(obj);return obj
- }
+ const {mesh,mats,geo}=shapes()
+ const {person,badges}=actors(scene,me,mesh,mats)
  const floor=new T.Mesh(new T.PlaneGeometry(320,320),new T.MeshLambertMaterial({map:texture(2048,2048,streets)}))
  floor.rotation.x=-Math.PI/2;scene.add(floor)
  const sand=new T.Mesh(new T.CircleGeometry(265,96),new T.MeshLambertMaterial({color:0xe2a468}))
@@ -164,63 +160,9 @@ export function mount(canvas:HTMLCanvasElement,overlay:HTMLCanvasElement,state:a
  plate.position.set(0,10,-58);g.add(plate)
  for(const x of [-7,7])mesh(g,'tube',0x394651,x,5,-58.3,.36,10,.36)
  }
- const badges=new T.TextureLoader().load('/lammah/avatars.jpg')
- badges.colorSpace=T.SRGBColorSpace
- const shadeMap=texture(128,128,c=>{
- const grad=c.createRadialGradient(64,64,8,64,64,64)
- grad.addColorStop(0,'#221833ac');grad.addColorStop(1,'#22183300')
- c.fillStyle=grad;c.fillRect(0,0,128,128)
- })
- const shade=new T.MeshBasicMaterial({map:shadeMap,transparent:true,depthWrite:false})
  const line=new T.Mesh(new T.RingGeometry(.98,1,128),new T.MeshBasicMaterial({color:0x22fdea,side:T.DoubleSide}))
  line.rotation.x=-Math.PI/2;line.position.y=.06;scene.add(line)
  const figures=new Map<number,ReturnType<typeof person>>()
- function person(p:any){
- const root=new T.Group(),body=new T.Group();scene.add(root);root.add(body)
- const col=palette[p.suit],dark=0x251d3a,skin=[0xc57747,0xfdba7c,0xf3a768,0x914e39][p.pic%4]
- const hair=[0x39202b,0x753c24,0x201629,0x4c2819][p.pic%4]
- const part=(k:keyof typeof geo,c:number,x:number,y:number,z:number,w:number,h:number,d:number)=>mesh(body,k,c,x,y,z,w,h,d)
- const shadow=new T.Mesh(new T.PlaneGeometry(4.6,3.1),shade)
- shadow.rotation.x=-Math.PI/2;shadow.position.set(.5,.085,.1);root.add(shadow)
- const ring=new T.Mesh(new T.RingGeometry(1.33,1.49,42),new T.MeshBasicMaterial({color:0x47faff}))
- ring.rotation.x=-Math.PI/2;ring.position.y=.12;ring.visible=p.id===me.current;root.add(ring)
- part('round',col,0,2.23,0,1.74,1.75,1.12)
- part('round',dark,0,1.48,0,1.67,.29,1.12)
- part('round',skin,0,3.98,0,1.94,1.78,1.72)
- part('round',hair,0,4.65,0,2.04,.76,1.84)
- part('round',hair,0,4.07,-.74,1.96,1.29,.43)
- part('round',col,0,4.98,0,2.1,.43,1.91)
- part('round',dark,0,4.86,.89,2.2,.14,.87)
- part('round',dark,0,2.26,-.68,1.22,1.33,.58)
- const badge=badges.clone();badge.repeat.set(.237,.237);badge.offset.set((p.pic%4)*.25+.006,.756-Math.floor(p.pic/4)*.25)
- const emblem=new T.Mesh(new T.CircleGeometry(.48,24),new T.MeshBasicMaterial({map:badge}))
- emblem.position.set(0,2.28,-.99);emblem.rotation.y=Math.PI;body.add(emblem)
- part('round',0xffd277,0,1.8,-.97,.67,.06,.07)
- part('round',0xffdfa2,0,2.56,.57,.5,.5,.08).rotation.z=.785
- part('round',0xffedcd,0,4.1,-.94,1.63,.11,.12)
- part('round',0x712531,0,3.62,.87,.38,.075,.06)
- if(p.pic>=12)for(const x of [-.72,.72])part('ball',hair,x,5.22,0,.68,.78,.64)
-
- const limbs:T.Group[]=[]
- for(const s of [-1,1]){
- part('ball',dark,.41*s,4.03,.86,.24,.35,.11)
- part('ball',0xffffff,.41*s,4.1,.92,.08,.08,.04)
- part('ball',skin,.94*s,3.9,0,.32,.48,.44)
- const leg=new T.Group(),arm=new T.Group();body.add(leg,arm);limbs.push(leg,arm)
- leg.position.set(s*.43,1.4,0);arm.position.set(s*1.15,2.92,0)
- mesh(leg,'round',dark,0,-.52,0,.72,1.12,.78)
- mesh(leg,'round',0xfff5e1,0,-1.12,.13,.81,.5,1.14)
- mesh(arm,'round',col,0,-.44,0,.61,1.06,.84)
- mesh(arm,'round',skin,0,-1.07,0,.58,.62,.7)
- }
- const bomb=new T.Group();body.add(bomb);bomb.position.y=6.25
- mesh(bomb,'ball',0x31173a,0,0,0,1.98,1.98,1.98)
- mesh(bomb,'ball',0xffe494,-.36,.53,-.73,.23,.32,.22)
- mesh(bomb,'tube',0xff9229,0,.96,0,.62,.39,.62)
- mesh(bomb,'ball',0xff4b1f,0,1.42,0,.48,.48,.48)
- root.position.set(p.x/10,0,p.y/10);body.rotation.y=Math.atan2(-p.x,-p.y)
- return {root,body,limbs,bomb,shadow,step:0}
- }
  let w=0,h=0,raf=0,prev=performance.now(),first=true,lastEvent=0,burst=0,bx=0,bz=0
  const ground=new T.Vector3(),v=new T.Vector3(),focus=new T.Vector3()
  function draw(t:number){
@@ -261,6 +203,7 @@ export function mount(canvas:HTMLCanvasElement,overlay:HTMLCanvasElement,state:a
  const swing=Math.sin(f.step)*Math.min(1,dist)*.88
  f.limbs.forEach((l,i)=>l.rotation.x=(i===0||i===3?1:-1)*swing)
  const lift=(p.z||0)/10
+ f.skirt.rotation.x=swing*.095-lift*.035
  f.body.position.y+=(lift+Math.abs(swing)*.27-f.body.position.y)*Math.min(1,dt/45)
  f.shadow.scale.setScalar(1-lift*.13)
  if(lift>.4){f.limbs[0].rotation.x=-.8;f.limbs[3].rotation.x=-1.35}
@@ -303,7 +246,7 @@ export function mount(canvas:HTMLCanvasElement,overlay:HTMLCanvasElement,state:a
  for(const p of s.players){
  const f=figures.get(p.id)!,pos=f.root.position,b=p.id===s.holder
  const self=p.id===me.current
- v.copy(pos);v.y=(b?8.6:5.9)+f.body.position.y;v.project(camera)
+ v.copy(pos);v.y=(b?9.1:6.25)+f.body.position.y;v.project(camera)
  if(f.root.visible&&clear(hero,p)&&v.z<1&&v.z>-1&&Math.abs(v.x)<1){
  const y=(1-v.y)*h/2
  const label=(b?'💣 ':'')+(self?'أنت':p.name)+(p.fx>=0?' '+['⚡','❄️','🛡️','👻','🧊'][p.fx]:'')
@@ -328,4 +271,175 @@ export function mount(canvas:HTMLCanvasElement,overlay:HTMLCanvasElement,state:a
  }
  raf=requestAnimationFrame(draw)
  return ()=>{cancelAnimationFrame(raf);scene.traverse(o=>{if(o instanceof T.Mesh){o.geometry.dispose();o.material.map?.dispose();o.material.dispose();if(o instanceof T.InstancedMesh)o.dispose()}});badges.dispose();renderer.dispose()}
+}
+
+function shapes(){
+ const geo={cube:new T.BoxGeometry(),round:new RoundedBoxGeometry(1,1,1,2,.14),ball:new T.SphereGeometry(.5,16,12),tube:new T.CylinderGeometry(.5,.5,1,12),leaf:new T.IcosahedronGeometry(.5,0)}
+ const mats=new Map<number,T.MeshLambertMaterial>()
+ function mesh(parent:T.Object3D,k:keyof typeof geo,col:number,x:number,y:number,z:number,w:number,h:number,d:number){
+ if(!mats.has(col))mats.set(col,new T.MeshLambertMaterial({color:col}))
+ const obj=new T.Mesh(geo[k],mats.get(col));obj.position.set(x,y,z);obj.scale.set(w,h,d);parent.add(obj);return obj
+ }
+
+ return {mesh,mats,geo}
+}
+function actors(scene:T.Scene,me:{current:number},mesh:ReturnType<typeof shapes>['mesh'],mats:Map<number,T.MeshLambertMaterial>){
+ const badges=new T.TextureLoader().load('/lammah/avatars.jpg')
+ badges.colorSpace=T.SRGBColorSpace
+ const shadeMap=texture(128,128,c=>{
+ const grad=c.createRadialGradient(64,64,8,64,64,64)
+ grad.addColorStop(0,'#221833ac');grad.addColorStop(1,'#22183300')
+ c.fillStyle=grad;c.fillRect(0,0,128,128)
+ })
+ const shade=new T.MeshBasicMaterial({map:shadeMap,transparent:true,depthWrite:false})
+
+ const curve=new T.CatmullRomCurve3(Array.from({length:48},(_,i)=>{
+ const a=i*tau/48
+ const edge=(v:number)=>Math.sign(v)*Math.pow(Math.abs(v),.25)
+ return new T.Vector3(1.17*edge(Math.cos(a)),1.1*edge(Math.sin(a)),0)
+ }),true)
+ const agal=new T.TubeGeometry(curve,64,.088,8,true)
+ const cordMat=new T.MeshLambertMaterial({color:0x15131c})
+ const white=new T.MeshLambertMaterial({color:0xfafaff})
+ const pattern=texture(512,512,c=>{
+ c.fillStyle='#fff9ee';c.fillRect(0,0,512,512)
+ c.save();c.scale(2,2)
+ for(let y=-1;y<18;y++)for(let x=-1;x<18;x++){
+ c.save();c.translate(x*32+(y%2)*16,y*32);c.rotate(Math.PI/4)
+ c.fillStyle='#b60926';c.fillRect(-13,-13,26,26)
+ c.fillStyle='#fff8ef';c.fillRect(-4,-4,8,8)
+ c.fillStyle='#dd3241';c.fillRect(12,12,8,8);c.restore()
+ }
+ c.restore();c.fillStyle='#ac1425';for(const y of [2,12,498,508])c.fillRect(0,y,512,4)
+ })
+ const checked=new T.MeshLambertMaterial({map:pattern})
+ function person(p:any){
+ const root=new T.Group(),body=new T.Group();scene.add(root);root.add(body)
+ const col=palette[p.suit],dark=0x251d3a,skin=[0xc57747,0xfdba7c,0xf3a768,0x914e39][p.pic%4]
+ const hair=[0x39202b,0x753c24,0x201629,0x4c2819][p.pic%4]
+ const part=(k:keyof typeof geo,c:number,x:number,y:number,z:number,w:number,h:number,d:number)=>mesh(body,k,c,x,y,z,w,h,d)
+ const shadow=new T.Mesh(new T.PlaneGeometry(4.6,3.1),shade)
+ shadow.rotation.x=-Math.PI/2;shadow.position.set(.5,.085,.1);root.add(shadow)
+ const ring=new T.Mesh(new T.RingGeometry(1.33,1.49,42),new T.MeshBasicMaterial({color:0x47faff}))
+ ring.rotation.x=-Math.PI/2;ring.position.y=.12;ring.visible=p.id===me.current;root.add(ring)
+ const thobe=p.suit!==3,formal=p.suit<2
+ const fabric=[0xfffaf0,0xf2eee1,0x1f3552,0xab2437][p.suit]
+ const trim=[0xd8cbb9,0xbfcdd1,0xdda952,0xfee4be][p.suit]
+ part('round',fabric,0,2.23,0,1.74,1.75,1.12)
+ const skirt=new T.Group();body.add(skirt);skirt.position.y=1.86
+ if(thobe){
+ const cloth=new T.Mesh(new T.CylinderGeometry(.88,1.09,1.49,32),mats.get(fabric))
+ cloth.scale.z=.76;cloth.position.y=-.73;skirt.add(cloth)
+ part('round',trim,0,2.57,.565,.14,.88,.04)
+ part('round',trim,.47,2.45,.57,.44,.07,.035)
+ part('round',fabric,.47,2.29,.57,.44,.25,.045)
+ part('tube',trim,0,3.07,0,1.22,.22,1)
+ for(const y of [2.95,2.68,2.41])part('ball',0x84644b,0,y,.604,.062,.062,.04)
+ }else{
+ part('round',dark,0,1.48,0,1.67,.29,1.12)
+ for(const x of [-.5,.5])part('round',trim,x,2.78,.56,.12,.56,.075).rotation.z=x*.48
+ part('round',0x7c1428,0,1.94,.56,1.2,.46,.12)
+ }
+ part('round',skin,0,3.98,0,1.94,1.78,1.72)
+ part('round',hair,0,4.65,0,2.04,.76,1.84)
+ part('round',hair,0,4.07,-.74,1.96,1.29,.43)
+ if(formal){
+ const wrap=p.suit===0?checked:white
+ const cover=part('round',0xffffff,0,4.86,0,2.25,.59,2.1)
+ cover.material=wrap
+ const hood=part('round',0xffffff,0,4.07,-.87,2.19,1.66,.52)
+ hood.material=wrap
+ for(const y of [4.88,5.05]){
+ const cord=new T.Mesh(agal,cordMat)
+ cord.rotation.x=Math.PI/2;cord.scale.set(1.025,1.02,1);cord.position.y=y;body.add(cord)
+ }
+ for(const side of [-1,1]){
+ const fold=part('round',0xffffff,side*1.07,3.86,.03,.39,1.91,1.87)
+ fold.rotation.z=side*.125;fold.material=wrap
+ const tail=part('round',0xffffff,side*1.02,2.89,.41,.47,1.3,1.12)
+ tail.material=wrap;tail.rotation.z=-side*.23
+ const edge=part('round',p.suit===0?0xa5192a:0xc1c9cf,side*1.12,2.43,.41,.48,.07,1.12)
+ edge.rotation.z=tail.rotation.z
+ }
+ const shawl=part('round',0xffffff,0,3.12,-.91,1.51,1.51,.18)
+ shawl.material=wrap;shawl.rotation.z=Math.PI/4
+ }else{
+ const cap=p.suit===2?0x182747:0xd32234
+ part('ball',cap,0,4.91,0,2.33,1.32,2.12)
+ part('tube',cap,0,4.9,0,2.28,.42,2.13)
+ part('ball',trim,0,5.57,0,.24,.12,.24)
+ const dir=p.suit===2?1:-1
+ part('round',cap,0,4.78,dir*1.04,1.99,.16,1.09).rotation.x=dir*.09
+ part('round',trim,0,5.04,dir*1.04,.37,.37,.09).rotation.z=.785
+ part('round',trim,0,4.85,-dir*1.056,.7,.13,.08)
+ }
+ const packY=formal?1.68:2.26
+ part('round',dark,0,packY,-.77,1.17,1.17,.54)
+ const badge=badges.clone();badge.repeat.set(.237,.237);badge.offset.set((p.pic%4)*.25+.006,.756-Math.floor(p.pic/4)*.25)
+ const emblem=new T.Mesh(new T.CircleGeometry(.46,24),new T.MeshBasicMaterial({map:badge}))
+ emblem.position.set(0,packY,-1.055);emblem.rotation.y=Math.PI;body.add(emblem)
+ part('round',col,0,packY-.49,-1.042,.67,.06,.07)
+ part('round',0x712531,0,3.62,.87,.38,.075,.06)
+ for(const sign of [-1,1]){
+ part('round',hair,sign*.41,4.32,.867,.37,.072,.052).rotation.z=sign*.09
+ part('ball',0xee926c,sign*.68,3.8,.854,.21,.095,.038)
+ }
+ const limbs:T.Group[]=[]
+ for(const s of [-1,1]){
+ part('ball',dark,.41*s,4.03,.86,.24,.35,.11)
+ part('ball',0xffffff,.41*s,4.1,.92,.08,.08,.04)
+ part('ball',skin,.94*s,3.9,0,.32,.48,.44)
+ const leg=new T.Group(),arm=new T.Group();body.add(leg,arm);limbs.push(leg,arm)
+ leg.position.set(s*.43,1.4,0);arm.position.set(s*1.15,2.92,0)
+ mesh(leg,'round',thobe?fabric:dark,0,-.52,0,.72,1.12,.78)
+ mesh(leg,'round',0xfff5e1,0,-1.12,.13,.81,.5,1.14)
+ mesh(arm,'round',fabric,0,-.51,0,.61,1.21,.84)
+ mesh(arm,'round',trim,0,-1.1,0,.62,.13,.85)
+ mesh(arm,'round',skin,0,-1.35,0,.54,.51,.7)
+ }
+ const bomb=new T.Group();body.add(bomb);bomb.position.y=6.75
+ mesh(bomb,'ball',0x31173a,0,0,0,1.98,1.98,1.98)
+ mesh(bomb,'ball',0xffe494,-.36,.53,-.73,.23,.32,.22)
+ mesh(bomb,'tube',0xff9229,0,.96,0,.62,.39,.62)
+ mesh(bomb,'ball',0xff4b1f,0,1.42,0,.48,.48,.48)
+ root.position.set(p.x/10,0,p.y/10);body.rotation.y=Math.atan2(-p.x,-p.y)
+ return {root,body,limbs,bomb,shadow,skirt,step:0}
+ }
+
+ return {person,badges}
+}
+export function wardrobe(canvas:HTMLCanvasElement){
+ const renderer=new T.WebGLRenderer({canvas,alpha:true,antialias:true})
+ renderer.setSize(336,384,false)
+ const scene=new T.Scene(),camera=new T.PerspectiveCamera(33,336/384,.1,60)
+ camera.position.set(0,3.9,11.7);camera.lookAt(0,2.76,0)
+ scene.add(new T.HemisphereLight(0xfffaff,0xffdfcc,1.9))
+ const light=new T.DirectionalLight(0xfff8ee,2);light.position.set(-4,6,4);scene.add(light)
+ const {mesh,mats}=shapes(),{person,badges}=actors(scene,{current:0},mesh,mats)
+ let model:ReturnType<typeof person>|undefined,angle=.35,raf=0,x:number|undefined
+ function remove(){
+ if(!model)return
+ scene.remove(model.root)
+ model.root.traverse(o=>{if(o instanceof T.Mesh&&o.material instanceof T.MeshBasicMaterial&&!o.material.transparent){o.geometry.dispose();o.material.map?.dispose();o.material.dispose()}})
+ }
+ canvas.onpointerdown=e=>{x=e.clientX;canvas.setPointerCapture(e.pointerId)}
+ canvas.onpointermove=e=>{if(x!==undefined){angle+=(e.clientX-x)*.028;x=e.clientX}}
+ canvas.onlostpointercapture=()=>{x=undefined}
+ function frame(t:number){
+ if(model){
+ model.body.rotation.y=angle+Math.sin(t*.001)*.12
+ model.body.position.y=.031*Math.sin(t*.003)
+ renderer.render(scene,camera)
+ }
+ raf=requestAnimationFrame(frame)
+ }
+ raf=requestAnimationFrame(frame)
+ return {show(pic:number,suit:number){
+ remove();model=person({pic,suit,x:0,y:0,id:1});model.bomb.visible=false
+ angle=suit===3?1:.35
+ },dispose(){
+ cancelAnimationFrame(raf)
+ scene.traverse(o=>{if(o instanceof T.Mesh){o.geometry.dispose();o.material.map?.dispose();o.material.dispose()}})
+ badges.dispose();renderer.dispose()
+ }}
 }

@@ -6,9 +6,9 @@ import Lounge from './Lounge'
 import {Portrait,portraits} from './Portrait'
 import './boom.css'
 const powers=['⚡ اندفاع','❄️ تجميد','🛡️ درع','👻 اختفاء']
-const suits=['ذهبي','جليدي','ملكي','ناري']
+const suits=['شماغ وعقال','غترة وعقال','كاب كحلي','كاب أحمر']
 const color=['#ffd457','#56fffc','#e494ff','#ff7057']
-function Face({p}:any){return <i className="bFace" style={{borderColor:color[p.suit],boxShadow:'0 0 13px '+color[p.suit]}}><Portrait n={p.pic}/><em>{['👑','💎','🪽','🔥'][p.suit]}</em></i>}
+function Face({p}:any){return <i className="bFace" style={{borderColor:color[p.suit],boxShadow:'0 0 13px '+color[p.suit]}}><Portrait n={p.pic}/><em>{['🔴','⚪','🧢','🧢'][p.suit]}</em></i>}
 declare const TOWN_URL:string
 let town:Promise<any>|undefined
 const loadTown=()=>town??=import(TOWN_URL)
@@ -128,6 +128,22 @@ export default function Boom(){
  }).catch(()=>{if(!closed)Flat(true)})
  return()=>{closed=true;release?.();cameraDrag.current=null}
  },[play,flat])
+ const mannequin=useRef<HTMLCanvasElement>(null),viewer=useRef<any>(null),choice=useRef({pic,suit})
+ const setup=!g
+ useEffect(()=>{
+ choice.current={pic,suit}
+ viewer.current?.show(pic,suit)
+ },[pic,suit])
+ useEffect(()=>{
+ if(!setup||flat)return
+ let closed=false
+ loadTown().then(mod=>{
+ if(closed)return
+ viewer.current=mod.wardrobe(mannequin.current)
+ viewer.current.show(choice.current.pic,choice.current.suit)
+ }).catch(()=>{})
+ return()=>{closed=true;viewer.current?.dispose();viewer.current=null}
+ },[setup,flat])
  const locked=g?.cool||mine&&power>1
  return <div className={play&&!flat?"boom inBattle inTown":play?"boom inBattle":"boom"}>
  {g&&<div className="townScore">🏆 {wins[me.current]||0}　·　{play?'باقي '+g.remaining:'انتصاراتك'}</div>}
@@ -142,10 +158,10 @@ export default function Boom(){
  <button aria-label="صوت اللعبة" aria-pressed={!mute} onClick={()=>{soundtrack.current?.mute(!mute);M(!mute)}}>{mute?'🔇':'🔊'}</button></div></div>
  {!g?<div className="bSetup">
  <div className="bPoster"><div/><small>✦　مطاردة المزاحمية　✦</small><h1>قنبلة الغدر</h1><b>{bots?'١ – ٢٠ لاعبًا + ٣ بوتات':'٣ – ٢٠ لاعبًا'}　✦　آخر ناجٍ يفوز</b></div>
- <div className="bPanel"><div className="bIdentity"><Face p={{pic,suit}}/><div><strong>{name.trim()||portraits[pic]}</strong><br/>{suits[suit]}　·　{powers[power]}</div></div>
+ <div className="bPanel"><div className="bIdentity fitting">{!flat&&<canvas aria-label="معاينة الزي" ref={mannequin}/>}<Face p={{pic,suit}}/><div><strong>{name.trim()||portraits[pic]}</strong><br/>{suits[suit]}<small>{['ثوب أبيض','ثوب عاجي','ثوب كحلي','هودي أحمر'][suit]}</small>{!flat&&<small>↔ اسحب المجسّم لتدويره</small>}</div></div>
  <label>اختر بطلك<input value={name} onChange={e=>N(e.target.value)} placeholder="اسمك" maxLength={14}/></label>
  <div className="bPics">{portraits.map((n,i)=><button key={i} aria-pressed={pic===i} onClick={()=>P(i)}><Portrait n={i}/></button>)}</div>
- <div className="bOptions">{suits.map((s,i)=><button key={s} aria-pressed={i===suit} onClick={()=>S(i)}>{['👑','💎','🪽','🔥'][i]} {s}</button>)}</div>
+ <div className="bOptions bSuits">{suits.map((s,i)=><button key={s} aria-pressed={i===suit} onClick={()=>S(i)}>{s}</button>)}</div>
  <h3>قدرتك الخاصة</h3>
  <div className="bOptions">{powers.map((s,i)=><button key={s} aria-pressed={i===power} onClick={()=>A(i)}>{s}</button>)}</div>
  <p>{['انطلق بسرعة في اتجاه حركتك','جمّد المنافسين القريبين لثانية','احمِ نفسك من القنبلة والتجميد لثانيتين','اختفِ عن أعين خصومك لثانيتين'][power]} · تتجدد بعد ٨٫٥ ثوانٍ</p>
