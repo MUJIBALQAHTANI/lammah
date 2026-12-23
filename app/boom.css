@@ -218,3 +218,6 @@
 .mouseGuide{position:absolute;left:0;top:0;width:64px;height:64px;margin:-32px;border:2px solid #fffc;background:#12132a44;border-radius:50%;box-shadow:0 1px 6px #13112b66;pointer-events:none}
 .mouseGuide:after{content:"";position:absolute;left:50%;top:50%;width:14px;height:14px;border-radius:50%;background:#50ffe4;border:2px solid white;box-shadow:0 1px 5px #1119;transform:translate(-50%,-50%) translate(var(--mx),var(--my))}
 @media(pointer:fine) and (min-height:550px){.inTown .bPad{height:112px;max-height:112px;align-self:flex-end}}
+
+.bRoom .bGold.addTrio{font-size:21px;padding:7px 24px;margin:6px auto 12px;border-radius:18px}
+.addTrio small{display:block;font:700 13px/1.5 Arial;color:#642432}

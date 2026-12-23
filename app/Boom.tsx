@@ -215,7 +215,7 @@ export default function Boom(){
  {err&&<p role="alert">{err}</p>}
  <label className="botToggle">
  <input type="checkbox" checked={bots} disabled={busy} onChange={e=>setBots(e.target.checked)}/>
- <span>إضافة ٣ بوتات<small>{bots?'صقر · نورة · برق — تقدر تلعب لحالك':'بدون بوتات · تحتاج ٣ لاعبين'}</small></span>
+ <span>صالة تدريب مع ٣ بوتات<small>{bots?'صقر · نورة · برق — تقدر تلعب لحالك':'تقدر تضيف البوتات في ساحة الانتظار'}</small></span>
  <div>{[5,1,13].map(i=><Portrait key={i} n={i}/>)}</div>
  </label>
  <div className="bActions"><button disabled={busy} className="bGold" onClick={()=>join(false)}>{busy?'نتصل بالساحة…':'ادخل المعركة'}</button><button disabled={busy} onClick={()=>join(true)}>👁 شاهد</button></div>
@@ -223,11 +223,12 @@ export default function Boom(){
  {!play?<div className="bRoom">
  {g.phase==='end'?<><div className="bRain" aria-hidden="true">{Array.from({length:38},(_,i)=><i key={i} style={{left:(i*37%100)+'%',animationDelay:(i%11)*.16+'s',background:color[i%4]}}/>)}</div><h1>🏆 منصة الأبطال</h1><div className="bPod">{g.podium.map((p:any,i:number)=><div key={i}><Face p={p}/><br/>{['🥇','🥈','🥉'][i]} {p.id<0?'🤖 ':''}{p.name}<br/>🏆 {wins[p.id]||0}</div>)}</div><p>إعادة فتح التسجيل خلال {g.seconds}</p></>:<>
  {g.phase==='count'?<div className="bClock">استعدّوا<b key={g.seconds}>{g.seconds}</b></div>:<h1>ساحة الانتظار</h1>}
- <p>{g.humans}/20 {bots?" + ٣ بوتات":""}　·　{bots&&!g.humans?'بانتظار لاعب':g.remaining<3?'باقي '+(3-g.remaining)+' لبدء الجولة':'تبدأ الجولة تلقائيًا'}</p>
+ <p>{g.humans}/20 {g.hasBots?" + ٣ بوتات":""}　·　{g.hasBots&&!g.humans?'بانتظار لاعب':g.remaining<3?'باقي '+(3-g.remaining)+' لبدء الجولة':'تبدأ الجولة تلقائيًا'}</p>
+ {g.ready&&!g.hasBots&&<button className="bGold addTrio" onClick={()=>send({op:'addBots'})}>🤖 إضافة ٣ بوتات<small>صقر · نورة · برق</small></button>}
  <div className="bRoster">{g.players.map((p:any)=><span key={p.id}><Face p={p}/>{p.id<0?'🤖 ':''}{p.name}</span>)}</div>
  {!g.ready&&<button className="bGold" disabled={g.humans>=20} onClick={()=>send({op:'ready'})}>{g.humans>=20?'الساحة ممتلئة':'العب الجولة'}</button>}
  </>}
- {bots?<p>صالة البوتات · لا تُحتسب النتائج في الترتيب الأسبوعي</p>:<>
+ {g.hasBots?<p>جولة مع البوتات · لا تُحتسب في الترتيب الأسبوعي</p>:<>
  <h3>✦ أبطال الأسبوع · عدد الانتصارات ✦</h3>
  {g.leaders.length?g.leaders.map((l:any,i:number)=><div key={i}>{i+1}　{l.name}　🏆 {l.points}</div>):'أول انتصار ينتظرك'}</>}
  </div>:<div className={"bMatch danger"+g.heat+(g.remaining>10?" packed":"")}>

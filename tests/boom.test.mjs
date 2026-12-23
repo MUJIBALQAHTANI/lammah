@@ -75,3 +75,38 @@ test('optional trio is isolated, moves and survives replay without duplicate bot
  p.emit('close');run(10);assert.equal(viewer.frame.remaining,0)
  viewer.emit('close');classic.emit('close')
 })
+
+test('shared lobby lets ready players add one trio before play, for one unranked round',t=>{
+ const dir=mkdtempSync(join(tmpdir(),'lammah-boom-'))
+ t.after(()=>rmSync(dir,{recursive:true,force:true}))
+ const outfile=join(dir,'game.cjs')
+ buildSync({entryPoints:['boomServer.ts'],bundle:true,outfile,platform:'node'})
+ const {boom,step}=createRequire(import.meta.url)(outfile)
+ let now=Date.now()
+ t.mock.method(Date,'now',()=>now)
+ function run(n){for(let i=0;i<n;i++){now+=25;step(now)}}
+ function joinPlayer(name,watch=false){
+ const ws=Object.assign(new EventEmitter(),{readyState:1,bufferedAmount:0,send(x){this.frame=JSON.parse(x)}})
+ boom(ws,{op:'join',name,watch})
+ return ws
+ }
+ const a=joinPlayer('معجب'),viewer=joinPlayer('مشاهد',true)
+ const add=ws=>boom(ws,{op:'addBots'})
+ add(viewer);run(12);assert.equal(a.frame.remaining,1)
+ add(a);run(12);assert.equal(a.frame.remaining,4)
+ const b=joinPlayer('ريان')
+ add(b);run(12);assert.equal(b.frame.remaining,5)
+ assert.equal(viewer.frame.hasBots,true)
+ run(200);assert.equal(b.frame.phase,'play')
+ for(let i=0;i<5700&&b.frame.phase!=='end';i++)run(1)
+ assert.equal(b.frame.phase,'end');assert.deepEqual(b.frame.leaders,[])
+ run(320);assert.equal(a.frame.hasBots,false)
+ boom(a,{op:'ready'});boom(b,{op:'ready'})
+ const c=joinPlayer('نايف')
+ run(120);assert.equal(c.frame.phase,'count')
+ add(b);run(120);assert.equal(c.frame.phase,'count');assert.equal(c.frame.remaining,6)
+ run(100);assert.equal(a.frame.phase,'play')
+ for(const ws of [a,b,c])ws.emit('close')
+ run(12);assert.equal(viewer.frame.hasBots,false)
+ viewer.emit('close')
+})

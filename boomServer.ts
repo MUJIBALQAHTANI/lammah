@@ -7,9 +7,10 @@ const week=()=>Math.floor((Date.now()+3*3600000+4*86400000)/604800000)
 const top=()=>db.prepare('SELECT name,points FROM wins WHERE week=? ORDER BY points DESC,name LIMIT 10').all(week())
 type Player={jump?:number,frozen?:number,id:number,name:string,pic:number,suit:number,x:number,y:number,dx:number,dy:number,alive:boolean,ready:boolean,power:number,until:number,cool:number}
 function room(training:boolean){
-const bots:Player[]=training?['صقر','نورة','برق'].map((name,i)=>({
+const trio:Player[]=['صقر','نورة','برق'].map((name,i)=>({
  id:-1-i,name,pic:[5,1,13][i],suit:[3,2,1][i],power:i,x:0,y:0,dx:0,dy:0,alive:false,ready:true,until:0,cool:0
-})):[]
+}))
+let bots=training?trio:[]
 const clients=new Map<WebSocket,Player>()
 let uid=0, phase='wait',deadline=0,holder=0,lock=0,start=0,radius=outer,total=0,serial=0
 let podium:Player[]=[],event:any=null,leaders=top()
@@ -37,6 +38,11 @@ function receive(ws:WebSocket,b:any){
  ws.once('close',()=>clients.delete(ws))
  if(!b.watch)enter(p)
  ws.send(JSON.stringify({me:p.id,leaders:leaders=top()}))
+ return
+ }
+ if(b.op==='addBots'&&p.ready&&!bots.length&&(phase==='wait'||phase==='count')){
+ bots=trio
+ if(phase==='count')deadline=Date.now()+5000
  return
  }
  if(b.op==='ready')enter(p)
@@ -82,7 +88,7 @@ function finish(a:Player[]){
  phase='end';deadline=Date.now()+7500;holder=0
  if(a.length){
  const p=a[0];podium.unshift(p);announce('win',p)
- if(training)return
+ if(bots.length)return
  try{
  db.prepare('DELETE FROM wins WHERE week<>?').run(week())
  db.prepare('INSERT INTO wins VALUES(?,?,1) ON CONFLICT(week,name) DO UPDATE SET points=points+1').run(week(),p.name)
@@ -93,8 +99,8 @@ function finish(a:Player[]){
 let last=Date.now(),frame=0
 function tick(t=Date.now()){
  const dt=Math.min(80,Math.max(0,t-last))/1000;last=t
- if(!clients.size||(training&&!humans().some(p=>p.ready))){bots.forEach(p=>p.alive=false);phase='wait';event=null;podium=[];holder=0;if(!clients.size)return}
- if(phase==='end'&&t>=deadline){phase='wait';for(const p of humans()){p.alive=false;p.ready=false}}
+ if(!clients.size||(bots.length&&!humans().some(p=>p.ready))){bots.forEach(p=>p.alive=false);if(!training)bots=[];phase='wait';event=null;podium=[];holder=0;if(!clients.size)return}
+ if(phase==='end'&&t>=deadline){phase='wait';if(!training)bots=[];for(const p of humans()){p.alive=false;p.ready=false}}
  const ready=humans().filter(p=>p.ready)
  if(ready.length)ready.push(...bots)
  if(phase==='wait'&&ready.length>=3){phase='count';deadline=t+5000;event=null;podium=[]}
@@ -134,7 +140,7 @@ function tick(t=Date.now()){
  z:Math.round(height(p.jump,t)),
  fx:p.frozen>t?4:p.until>t?p.power:-1
  }))
- const base={training,humans:humans().filter(p=>playing?p.alive:p.ready).length,phase,holder,radius,players,event,count:clients.size,heat:playing?(deadline-t<1700?2:deadline-t<3800?1:0):0,
+ const base={training,hasBots:bots.length>0,humans:humans().filter(p=>playing?p.alive:p.ready).length,phase,holder,radius,players,event,count:clients.size,heat:playing?(deadline-t<1700?2:deadline-t<3800?1:0):0,
  seconds:playing?0:Math.max(0,Math.ceil((deadline-t)/1000)),podium:phase==='end'?podium.slice(0,3).map(({id,name,pic,suit})=>({id,name,pic,suit})):undefined,leaders:playing?undefined:leaders}
  for(const [ws,p] of clients)if(ws.readyState===1&&ws.bufferedAmount<32768){
  const view=playing?players.filter(q=>q.id===p.id||q.fx!==3):players
