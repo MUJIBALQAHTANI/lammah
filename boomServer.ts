@@ -19,7 +19,7 @@ const live=()=>all().filter(p=>p.alive)
 const pick=(a:Player[])=>a[Math.floor(Math.random()*a.length)]
 function announce(kind:string,p:Player){event={kind,id:++serial,name:p.name,x:p.x,y:p.y}}
 function fuse(p:Player,t:number){
- holder=p.id;deadline=t+6500+Math.random()*6500;lock=t+600
+ holder=p.id;deadline=t+30_000+Math.random()*5_000;lock=t+600
  p.until=0;announce('fuse',p)
 }
 function enter(p:Player){
