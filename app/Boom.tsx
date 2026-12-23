@@ -21,6 +21,36 @@ export default function Boom(){
  const a=steering.current??=yaw.current
  move.current={x:x*Math.cos(a)+y*Math.sin(a),y:y*Math.cos(a)-x*Math.sin(a)}
  }
+ const mouse=useRef<{id:number,x:number,y:number}|null>(null)
+ const ring=useRef<HTMLDivElement>(null)
+ function drive(e:React.PointerEvent<HTMLCanvasElement>,start=false){
+ const r=e.currentTarget.getBoundingClientRect()
+ const x=e.clientX-r.left,y=e.clientY-r.top
+ const reach=32
+ if(start){
+ // A press runs towards the cursor. Then let the stick follow long drags.
+ const dx=x-r.width*.5,dy=y-r.height*.68,k=reach/Math.max(48,Math.hypot(dx,dy))
+ mouse.current={id:e.pointerId,x:x-dx*k,y:y-dy*k}
+ }
+ const base=mouse.current
+ if(!base||base.id!==e.pointerId)return
+ const dx=x-base.x,dy=y-base.y,d=Math.hypot(dx,dy)
+ const scale=Math.min(1,reach/(d||1))
+ base.x=x-dx*scale;base.y=y-dy*scale
+ const speed=Math.min(1,Math.max(0,d-2)/22)/(d||1)
+ walk(dx*speed,dy*speed)
+ if(ring.current){
+ const el=ring.current
+ el.hidden=false
+ el.style.transform='translate3d('+base.x+'px,'+base.y+'px,0)'
+ el.style.setProperty('--mx',dx*scale+'px')
+ el.style.setProperty('--my',dy*scale+'px')
+ }
+ }
+ function release(e:React.PointerEvent<HTMLCanvasElement>){
+ if(cameraDrag.current?.id===e.pointerId)cameraDrag.current=null
+ if(mouse.current?.id===e.pointerId)stop()
+ }
  function turn(e:any){
  const drag=cameraDrag.current
  if(!drag||drag.id!==e.pointerId)return
@@ -74,8 +104,14 @@ export default function Boom(){
  const ws=sock.current=new WebSocket(API.replace(/^http/,'ws')+'/ws')
  let reason='انقطع الاتصال، ادخل مجددًا'
  ws.onopen=()=>send({op:'join',bots,name,pic,suit,power,watch})
- const timer=setInterval(()=>{if(last.current.phase==='play'&&last.current.alive)send(move.current)},60)
- ws.onclose=()=>{queue(false);clearInterval(timer);soundtrack.current?.reset();B(false);G(null);E(reason);last.current={};J(null)}
+ let sent={x:0,y:0},when=0
+ const timer=setInterval(()=>{
+ if(last.current.phase!=='play'||!last.current.alive)return
+ const v=move.current,now=performance.now()
+ if(v.x===sent.x&&v.y===sent.y&&now-when<480)return
+ send(v);sent=v;when=now
+ },40)
+ ws.onclose=()=>{stop();queue(false);clearInterval(timer);soundtrack.current?.reset();B(false);G(null);E(reason);last.current={};J(null)}
  ws.onmessage=e=>{
  const s=JSON.parse(e.data)
  if(s.error){reason=s.error;ws.close();return}
@@ -118,7 +154,15 @@ export default function Boom(){
  const {x,y}=move.current
  walk(x*Math.cos(old)-y*Math.sin(old),x*Math.sin(old)+y*Math.cos(old))
  }
- function stop(){steering.current=null;pad.current?.style.removeProperty("--dx");pad.current?.style.removeProperty("--dy");move.current={x:0,y:0};J(null)}
+ function stop(){
+ mouse.current=null
+ if(ring.current)ring.current.hidden=true
+ steering.current=null;pad.current?.style.removeProperty("--dx");pad.current?.style.removeProperty("--dy");move.current={x:0,y:0};J(null)}
+ useEffect(()=>{
+ function reset(){cameraDrag.current=null;stop()}
+ window.addEventListener('blur',reset)
+ return()=>window.removeEventListener('blur',reset)
+ },[])
  const play=g?.phase==='play',mine=g?.holder===me.current,h=g?.players.find((p:any)=>p.id===g.holder)
  useEffect(()=>{
  if(!play||flat){yaw.current=0;return}
@@ -193,16 +237,17 @@ export default function Boom(){
  <canvas ref={canvas} onContextMenu={e=>e.preventDefault()} onPointerDown={e=>{
  e.currentTarget.setPointerCapture(e.pointerId)
  if(e.pointerType==='mouse'&&e.button===0){
- const r=e.currentTarget.getBoundingClientRect()
- const dx=e.clientX-r.width*.5,dy=e.clientY-r.height*.68,d=Math.max(22,Math.hypot(dx,dy));walk(dx/d,dy/d)
+ if(g.alive)drive(e,true)
  }else cameraDrag.current={id:e.pointerId,x:e.clientX}
  }} onPointerMove={e=>{
- if(cameraDrag.current)turn(e)
- else if(e.pointerType==='mouse'&&e.buttons===1){
- const dx=e.clientX-innerWidth*.5,dy=e.clientY-innerHeight*.68,d=Math.max(22,Math.hypot(dx,dy));walk(dx/d,dy/d)
+ if(cameraDrag.current?.id===e.pointerId)turn(e)
+ else if(mouse.current?.id===e.pointerId){
+ if(e.buttons&1)drive(e)
+ else stop()
  }
- }} onPointerUp={e=>{cameraDrag.current=null;if(e.pointerType==='mouse')stop()}} onPointerCancel={()=>{cameraDrag.current=null;stop()}}/>
+ }} onPointerUp={release} onPointerCancel={release} onLostPointerCapture={release}/>
  <canvas ref={overlay}/>
+ <div className="mouseGuide" hidden ref={ring} aria-hidden="true"/>
  {g.alive&&<button className="townJump" aria-label="قفز" onPointerDown={()=>send({...move.current,jump:true})} onClick={e=>{if(!e.detail)send({...move.current,jump:true})}}>↑</button>}
  {g.alive&&<button className="townAim" onClick={aim}>◎ وجّهني</button>}
  <div className="townArea" key={String(jaw)}>{jaw?'جو · النفود':'المزاحمية'}</div>
