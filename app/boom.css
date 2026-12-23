@@ -211,3 +211,6 @@
 .fitting>div{min-width:0}
 .bPanel .bSuits button{font-size:clamp(12px,2.9vw,15px);white-space:nowrap}
 @media(max-width:410px){.fitting .bFace{display:none}.bPanel .fitting{padding-inline:14px}.bPanel .bSuits{gap:4px}}
+
+.townArea{position:absolute;right:12px;top:calc(min(110px,22.4dvh,23vw) + 105px);padding:4px 10px;border-radius:18px;background:#201730d9;color:#ffdf98;font:normal 16px Lalezar;pointer-events:none}
+@media(max-height:520px){.townArea{top:10px;right:50%;transform:translateX(165px);font-size:13px}}

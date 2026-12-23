@@ -1,7 +1,7 @@
 import * as T from 'three'
 
 // A single effect follows the server's current carrier. Sparks stay in world space.
-export function ignite(scene:T.Scene,camera:T.Camera){
+export function ignite(scene:T.Scene,camera:T.Camera,terrain:(x:number,z:number)=>number){
  const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches
  const curve=new T.CubicBezierCurve3(new T.Vector3(0,1.05,0),new T.Vector3(0,1.82,0),new T.Vector3(.58,1.47,.05),new T.Vector3(.84,2,.12))
  const wick=new T.Mesh(new T.TubeGeometry(curve,32,.081,8),new T.MeshLambertMaterial({color:0x6b3821}))
@@ -60,7 +60,7 @@ export function ignite(scene:T.Scene,camera:T.Camera){
  return (t:number,dt:number,s:any,bomb?:T.Group)=>{
  const heat=s.heat||0,sec=dt*.001
  if(s.event?.kind==='blast'&&s.event.id!==last){
- last=s.event.id;blast=t;remaining=1;impact.set(s.event.x/10,3,s.event.y/10)
+ last=s.event.id;blast=t;remaining=1;impact.set(s.event.x/10,3+terrain(s.event.x/10,s.event.y/10),s.event.y/10)
  for(let i=0;i<(reduced?12:64);i++)emit(spark++%80,impact,16)
  for(let i=0;i<8;i++)emit(80+puff++%14,impact,3)
  }
@@ -68,7 +68,7 @@ export function ignite(scene:T.Scene,camera:T.Camera){
  flash.visible=wave.visible=u<1&&!reduced
  if(u<1){
  flash.position.copy(impact);flash.quaternion.copy(camera.quaternion);flash.scale.setScalar(9+u*18);flash.material.opacity=(1-u)**3
- wave.position.set(impact.x,.16,impact.z);wave.scale.setScalar(.1+u*14);wave.material.opacity=(1-u)*.9
+ wave.position.set(impact.x,impact.y-2.84,impact.z);wave.scale.setScalar(.1+u*14);wave.material.opacity=(1-u)*.9
  }
  const on=!!bomb
  wick.visible=ember.visible=fire.visible=halo.visible=light.visible=on

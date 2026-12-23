@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {houses,hedges,advance,height,outer,inner,clear,detour} from '../app/lanes.ts'
+import {extension,axis,houses,hedges,advance,height,outer,inner,clear,detour} from '../app/lanes.ts'
 
 test('all houses block runners, jumps, boosted steps and line of sight',()=>{
  for(const h of houses){
@@ -27,7 +27,16 @@ test('jump arc clears a low planter and lands',()=>{
 test('all main roads reach the expanded perimeter',()=>{
  for(const [x,y] of [[1,0],[0,-1],[-1,0],[0,1]]){
  const p={x:0,y:0}
- advance(p,x*1900,y*1900,outer,0)
- assert.equal(Math.hypot(p.x,p.y),outer)
+ advance(p,x*3400,y*3400,outer,0)
+ assert.equal(Math.hypot(p.x,p.y-axis(p.y)),outer)
  }
+})
+
+test('Jaw connects to the town and the whole road stays playable after shrinking',()=>{
+ const p={x:0,y:0}
+ advance(p,0,-3500,inner,0)
+ assert.equal(p.y,-extension-inner)
+ advance(p,0,3500,inner,0)
+ assert.ok(Math.abs(p.y-500)<1e-8)
+ assert.equal(houses.filter(b=>b.rest).length,8)
 })

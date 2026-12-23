@@ -1,4 +1,4 @@
-import {houses,outer} from './lanes'
+import {houses,outer,extension,inJaw} from './lanes'
 import BoomHelp from './BoomHelp'
 import {score,warmScore} from './boomScore'
 import {useState,useEffect,useRef} from 'react'
@@ -101,7 +101,7 @@ export default function Boom(){
  if(!p)return
  const x=e.clientX-r.left,y=e.clientY-r.top
  const dx=e.pointerType==='mouse'?x-r.width*(.5+p.x/(outer*2.1)):x-stick.x
- const dy=e.pointerType==='mouse'?y-r.height*(.5+p.y/(outer*2.1)):y-stick.y
+ const dy=e.pointerType==='mouse'?y-r.height*(.5+(p.y+extension/2)/((outer+extension/2)*2.1)):y-stick.y
  const d=Math.max(18,Math.hypot(dx,dy))
  walk(dx/d,dy/d)
  }
@@ -144,6 +144,8 @@ export default function Boom(){
  }).catch(()=>{})
  return()=>{closed=true;viewer.current?.dispose();viewer.current=null}
  },[setup,flat])
+ const here=g?.players?.find((p:any)=>p.id===me.current)||h
+ const jaw=inJaw(here?.y??0)
  const locked=g?.cool||mine&&power>1
  return <div className={play&&!flat?"boom inBattle inTown":play?"boom inBattle":"boom"}>
  {g&&<div className="townScore">🏆 {wins[me.current]||0}　·　{play?'باقي '+g.remaining:'انتصاراتك'}</div>}
@@ -157,7 +159,7 @@ export default function Boom(){
  }}>♫</button>
  <button aria-label="صوت اللعبة" aria-pressed={!mute} onClick={()=>{soundtrack.current?.mute(!mute);M(!mute)}}>{mute?'🔇':'🔊'}</button></div></div>
  {!g?<div className="bSetup">
- <div className="bPoster"><div/><small>✦　مطاردة المزاحمية　✦</small><h1>قنبلة الغدر</h1><b>{bots?'١ – ٢٠ لاعبًا + ٣ بوتات':'٣ – ٢٠ لاعبًا'}　✦　آخر ناجٍ يفوز</b></div>
+ <div className="bPoster"><div/><small>✦　المزاحمية · جو　✦</small><h1>قنبلة الغدر</h1><b>{bots?'١ – ٢٠ لاعبًا + ٣ بوتات':'٣ – ٢٠ لاعبًا'}　✦　آخر ناجٍ يفوز</b></div>
  <div className="bPanel"><div className="bIdentity fitting">{!flat&&<canvas aria-label="معاينة الزي" ref={mannequin}/>}<Face p={{pic,suit}}/><div><strong>{name.trim()||portraits[pic]}</strong><br/>{suits[suit]}<small>{['ثوب أبيض','ثوب عاجي','ثوب كحلي','هودي أحمر'][suit]}</small>{!flat&&<small>↔ اسحب المجسّم لتدويره</small>}</div></div>
  <label>اختر بطلك<input value={name} onChange={e=>N(e.target.value)} placeholder="اسمك" maxLength={14}/></label>
  <div className="bPics">{portraits.map((n,i)=><button key={i} aria-pressed={pic===i} onClick={()=>P(i)}><Portrait n={i}/></button>)}</div>
@@ -203,16 +205,17 @@ export default function Boom(){
  <canvas ref={overlay}/>
  {g.alive&&<button className="townJump" aria-label="قفز" onPointerDown={()=>send({...move.current,jump:true})} onClick={e=>{if(!e.detail)send({...move.current,jump:true})}}>↑</button>}
  {g.alive&&<button className="townAim" onClick={aim}>◎ وجّهني</button>}
+ <div className="townArea" key={String(jaw)}>{jaw?'جو · النفود':'المزاحمية'}</div>
  <div className="townStart">GO!<small>المزاحمية</small></div>
  {g.event&&g.event.kind!=="fuse"&&<div className="townEvent" key={g.event.id}>{g.event.kind==='blast'?'💥 خرج '+g.event.name:'💣 القنبلة مع '+g.event.name}</div>}
  </div>:<div ref={arena} className={'bArena heat'+g.heat} onPointerDown={e=>{e.currentTarget.setPointerCapture(e.pointerId);const r=e.currentTarget.getBoundingClientRect();J({x:e.clientX-r.left,y:e.clientY-r.top});if(e.pointerType==='mouse')control(e)}}
  onPointerMove={e=>{if(stick||e.pointerType==='mouse')control(e)}} onPointerUp={stop} onPointerCancel={stop} onPointerLeave={stop}>
  {g.event&&<div className="bNotice" key={g.event.id}>{g.event.kind==='blast'?'💥 خرج '+g.event.name:'💣 القنبلة مع '+g.event.name}</div>}
- {houses.map((b,i)=><div className="laneBlock" key={i} style={{left:50+b.x*50/(outer*1.05)+'%',top:50+b.y*50/(outer*1.05)+'%'}}/>)}
+ {houses.map((b,i)=><div className="laneBlock" key={i} style={{left:50+b.x*50/(outer*1.05)+'%',top:50+(b.y+extension/2)*50/((outer+extension/2)*1.05)+'%'}}/>)}
  <div className="bRing"  style={{width:100*g.radius/(outer*1.05)+'%'}}/>
- {g.players.map((p:any)=><div key={p.id} className={'bPawn '+(p.id===g.holder?'carrier ':'')+(p.id===me.current?'self':'')} style={{left:50+p.x*50/(outer*1.05)+'%',top:50+p.y*50/(outer*1.05)+'%'}}>
+ {g.players.map((p:any)=><div key={p.id} className={'bPawn '+(p.id===g.holder?'carrier ':'')+(p.id===me.current?'self':'')} style={{left:50+p.x*50/(outer*1.05)+'%',top:50+(p.y+extension/2)*50/((outer+extension/2)*1.05)+'%'}}>
  <Face p={p}/><b>{p.id===me.current?'أنت':p.id<0?'🤖 '+p.name:p.name}</b><span>{p.id===g.holder?<i className="bMiniBomb"/>:p.fx>=0?['⚡','❄️','🛡️','👻','🧊'][p.fx]:''}</span></div>)}
- {g.event?.kind==='blast'&&<div key={g.event.id} className="bBurst" style={{left:50+g.event.x*50/(outer*1.05)+'%',top:50+g.event.y*50/(outer*1.05)+'%'}}>💥{Array.from({length:24},(_,i)=><i key={i} style={{rotate:i*15+'deg'}}/>)}</div>}
+ {g.event?.kind==='blast'&&<div key={g.event.id} className="bBurst" style={{left:50+g.event.x*50/(outer*1.05)+'%',top:50+(g.event.y+extension/2)*50/((outer+extension/2)*1.05)+'%'}}>💥{Array.from({length:24},(_,i)=><i key={i} style={{rotate:i*15+'deg'}}/>)}</div>}
  {stick&&<div className="bStick" style={{left:stick.x,top:stick.y}}/>}
  </div>}
  </div>}

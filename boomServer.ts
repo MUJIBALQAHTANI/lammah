@@ -1,4 +1,4 @@
-import {advance,clear,detour,height,hedges,hits,inner,outer} from './app/lanes'
+import {axis,advance,clear,detour,height,hedges,hits,inner,outer} from './app/lanes'
 import {DatabaseSync} from 'node:sqlite'
 import type {WebSocket} from 'ws'
 const db=new DatabaseSync(process.env.LAMMAH_SOCKET?'/ipc/boom-week.sqlite':':memory:')
@@ -66,10 +66,10 @@ function steer(bot:Player,a:Player[],t:number){
  let x=target.x+target.dx*lead-bot.x,y=target.y+target.dy*lead-bot.y
  if(!chasing){
  const turn=bot.id===-2?-1:1
- const side=.45+Math.max(0,Math.hypot(bot.x,bot.y)/radius-.65)*3
- const bias=Math.hypot(bot.x,bot.y)>radius*.8?.76:.14
+ const side=.45+Math.max(0,Math.hypot(bot.x,bot.y-axis(bot.y))/radius-.65)*3
+ const bias=Math.hypot(bot.x,bot.y-axis(bot.y))>radius*.8?.76:.14
  const scale=Math.max(1,d)
- ;[x,y]=[(-x-y*side*turn)/scale-bias*bot.x/radius,(-y+x*side*turn)/scale-bias*bot.y/radius]
+ ;[x,y]=[(-x-y*side*turn)/scale-bias*bot.x/radius,(-y+x*side*turn)/scale-bias*(bot.y-axis(bot.y))/radius]
  }
  const route=detour(bot,x,y)
  x=route.x;y=route.y

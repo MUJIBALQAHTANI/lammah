@@ -1,13 +1,22 @@
 // Simulation units are tenths of a scene unit.
-export const outer=1450,inner=1300
+export const outer=1450,inner=1300,extension=1700
+export const axis=(y:number)=>Math.min(0,Math.max(-extension,y))
+export const inJaw=(y:number)=>y < -1310
 export type Point={x:number,y:number}
-export type Lot=Point&{w:number,d:number,low:boolean}
+export type Lot=Point&{w:number,d:number,low:boolean,rest?:boolean}
 export const houses:Lot[]=[],hedges:Lot[]=[]
 for(let x=-1120;x<=1120;x+=320)for(let y=-1120;y<=1120;y+=320){
  const distance=Math.hypot(x,y)
  if(distance<400||distance>1160)continue
  houses.push({x,y,w:78,d:60,low:false})
  if((x+y)%640===0)hedges.push({x:x+Math.sign(x)*112,y,w:5,d:38,low:true})
+}
+// Jaw lies beyond the northern end of the original street grid.
+for(const side of [-1,1]){
+ for(const [x,y,rest] of [[22,151,0],[52,158,1],[87,149,0],[29,186,1],[66,194,0],[20,221,0],[55,231,1],[25,260,1],[48,270,0]]){
+ houses.push({x:side*x*10,y:-y*10,w:78,d:60,low:false,rest:!!rest})
+ if(rest)hedges.push({x:side*(x+12)*10,y:-y*10,w:5,d:38,low:true})
+ }
 }
 const lots=houses.concat(hedges)
 export function hits(a:Point,b:Point,box:Lot,pad=0){
@@ -39,7 +48,7 @@ export function advance(p:Point,dx:number,dy:number,radius:number,z:number){
  p[axis]=box[axis]+(delta<0?-1:1)*((axis==='x'?box.w:box.d)+12)
  }
  }
- const k=Math.max(1,Math.hypot(p.x,p.y)/radius);p.x/=k;p.y/=k
+ const center=axis(p.y),k=Math.max(1,Math.hypot(p.x,p.y-center)/radius);p.x/=k;p.y=center+(p.y-center)/k
  }
 }
 // Follow the visible corner of the first building in the pursuit corridor.

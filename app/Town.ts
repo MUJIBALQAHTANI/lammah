@@ -1,5 +1,5 @@
 import {ignite} from './Fuse'
-import {houses,hedges,hits,clear} from './lanes'
+import {extension,inJaw,houses,hedges,hits,clear} from './lanes'
 import * as T from 'three'
 import {RoundedBoxGeometry} from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 const tau=Math.PI*2
@@ -59,21 +59,93 @@ function streets(c:CanvasRenderingContext2D){
  }
  for(let i=0;i<2;i++){c.strokeRect(-5,-5,10,10);c.rotate(Math.PI/4)}
 }
+// All dimensions below are in scene units.
+function dune(x:number,z:number){
+ const side=T.MathUtils.smoothstep(Math.abs(x),73,106)
+ const far=T.MathUtils.smoothstep(-z,274,299)
+ const fade=T.MathUtils.smoothstep(-z,135,169)
+ return Math.max(side,far)*fade*(5+3.2*Math.sin(.10*x+.061*z)+1.75*Math.cos(.14*z-.029*x))
+}
+function jawSand(c:CanvasRenderingContext2D){
+ c.scale(6.4,6.4);c.translate(160,320)
+ c.fillStyle='#e69b50';c.fillRect(-160,-320,320,192)
+ for(let j=0;j<250;j++){
+ c.beginPath()
+ for(let i=-160;i<=160;i+=2)c.lineTo(i,-322+j*.81+1.4*Math.sin(i*.14+j*.07)+.38*Math.cos(i*.3+j*.12))
+ c.lineWidth=.13+(j%4)*.034;c.strokeStyle=j%3?'#ffdd993d':'#a552253b';c.stroke()
+ }
+ for(const z of [-176,-208,-246]){
+ c.fillStyle='#f7c57a';c.fillRect(-69,z-3.5,138,7)
+ c.fillStyle='#d49c64';c.fillRect(-68,z-2.8,136,5.6)
+ }
+ c.fillStyle='#ffe0a4';c.fillRect(-7.7,-284,15.4,156)
+ c.fillStyle='#514e60';c.fillRect(-6.5,-284,13,156)
+ for(let z=-281;z<-128;z+=4){
+ c.fillStyle='#ffd376';c.fillRect(-.16,z,.32,2)
+ for(const x of [-7.6,6.5]){c.fillStyle='#432f36';c.fillRect(x,z,1.1,2)}
+ }
+ for(const b of houses.filter(b=>inJaw(b.y))){
+ const x=b.x/10,z=b.y/10
+ c.fillStyle=b.rest?'#78a044':'#eec788';c.fillRect(x-11,z-9,22,19)
+ c.fillStyle='#73371d44';c.fillRect(x-6,z-6,18,15)
+ if(b.rest){
+ c.fillStyle='#ffda85';c.fillRect(x-7,z+6,14,4)
+ c.fillStyle='#ac392b';c.fillRect(x-6,z+6.2,12,3.5)
+ c.fillStyle='#ffdb9b';for(let j=-5;j<=5;j+=2)c.fillRect(x+j,z+6.2,.25,3.5)
+ }
+ }
+}
+function mountains(scene:T.Scene){
+ const positions:number[]=[],colors:number[]=[]
+ const stone=new T.Color()
+ for(let i=0;i<35;i++){
+ const a=i*Math.PI/34,x=Math.cos(a)*183,z=-156-Math.sin(a)*183
+ const h=41+Math.sin(i*1.71)*15+(i%4)*6
+ const geo=new T.CylinderGeometry(9+i%5,30,h,8,5,true)
+ const points=geo.attributes.position
+ for(let j=0;j<points.count;j++){
+ const y=points.getY(j),f=y/h+.5
+ const offset=1+.11*Math.cos(14*f+i)+.05*Math.sin(7*(j%9%8))
+ points.setXYZ(j,x+points.getX(j)*offset,y+h/2-2+Math.sin(j%9%8*2)*f*2,z+points.getZ(j)*offset)
+ }
+ const raw=geo.toNonIndexed().attributes.position
+ for(let j=0;j<raw.count;j++){
+ const y=raw.getY(j)/h
+ stone.setHex([0x884632,0xb96239,0xcd7641,0xaf5934,0xf4a963][Math.min(4,Math.max(0,Math.floor(y*5)))])
+ positions.push(raw.getX(j),raw.getY(j),raw.getZ(j));colors.push(stone.r,stone.g,stone.b)
+ }
+ geo.dispose()
+ }
+ const g=new T.BufferGeometry()
+ g.setAttribute('position',new T.Float32BufferAttribute(positions,3));g.setAttribute('color',new T.Float32BufferAttribute(colors,3));g.computeVertexNormals()
+ scene.add(new T.Mesh(g,new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide,flatShading:true})))
+}
+
 export function mount(canvas:HTMLCanvasElement,overlay:HTMLCanvasElement,state:any,me:any,yaw:any,manual:any){
  const renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:true,powerPreference:'high-performance'})
  const scene=new T.Scene(),camera=new T.PerspectiveCamera(59,1,.1,270),ctx=overlay.getContext('2d')!
- scene.fog=new T.FogExp2(0xffdba5,.008)
+ const haze=scene.fog=new T.FogExp2(0xffdba5,.008)
  scene.add(new T.HemisphereLight(0xfff6e9,0xffcab3,1.85))
  const sun=new T.DirectionalLight(0xffe6b5,2.1);sun.position.set(-40,50,12);scene.add(sun)
  const {mesh,mats,geo}=shapes()
  const {person,badges}=actors(scene,me,mesh,mats)
  const floor=new T.Mesh(new T.PlaneGeometry(320,320),new T.MeshLambertMaterial({map:texture(2048,2048,streets)}))
  floor.rotation.x=-Math.PI/2;scene.add(floor)
+ const jawGeo=new T.PlaneGeometry(320,192,160,96)
+ jawGeo.rotateX(-Math.PI/2);jawGeo.translate(0,.02,-224)
+ const coords=jawGeo.attributes.position
+ for(let i=0;i<coords.count;i++)coords.setY(i,.02+dune(coords.getX(i),coords.getZ(i)))
+ jawGeo.computeVertexNormals()
+ const desert=new T.Mesh(jawGeo,new T.MeshLambertMaterial({map:texture(2048,1229,jawSand)}))
+ scene.add(desert);mountains(scene)
+ const base=new T.Mesh(new T.PlaneGeometry(480,290),new T.MeshLambertMaterial({color:0xe8a35f}))
+ base.rotation.x=-Math.PI/2;base.position.set(0,-.2,-239);scene.add(base)
  const sand=new T.Mesh(new T.CircleGeometry(265,96),new T.MeshLambertMaterial({color:0xe2a468}))
  sand.rotation.x=-Math.PI/2;sand.position.y=-.1;scene.add(sand)
  const town=new T.Group()
  for(let i=0;i<72;i++){
  const a=i*tau/72,h=6+(i*7)%10,r=167+i%3*5,x=Math.sin(a)*r,z=Math.cos(a)*r
+ if(z<-60)continue
  const block=mesh(town,'cube',[0xc37b45,0xeda466,0xdda062,0xf0bb7a][i%4],x,h/2,z,16,h,13)
  block.rotation.y=a
  mesh(town,'cube',0xffd99e,x,h,z,16.6,.6,13.5).rotation.y=a
@@ -88,6 +160,25 @@ export function mount(canvas:HTMLCanvasElement,overlay:HTMLCanvasElement,state:a
  group.scale.set(1.2,1,1.28);group.userData.house=i
  const wall=[0xc7804a,0xf6c98b,0xe39e62,0xffdcad][i%4],h=7+((i*7)%4)*2
  const box=(col:number,x:number,y:number,z:number,w:number,dy:number,d:number)=>mesh(group,'cube',col,x,y,z,w,dy,d)
+ if(b.rest){
+ // A shaded rest house with an open iwan and a striped canopy.
+ box(0xf2cb91,0,2.5,1.1,13,5,6.8)
+ box(0x693526,0,2,-2.38,2.4,4,.24)
+ for(const side of [-1,1]){
+ box(0x15485a,side*4.2,2.6,-2.4,2.8,2.4,.22)
+ box(0xffedbb,side*4.2,2.6,-2.56,.14,2.4,.14)
+ box(0x583329,side*6,2.4,-4.45,.34,4.8,.34)
+ box(0xaf3824,side*4,.55,-3.4,3.8,1.1,1.7)
+ box(0xffcd94,side*4,1.14,-3.4,3.8,.15,1.7)
+ }
+ for(let j=-6;j<=6;j++){
+ const paint=j%3===0?0xf7c882:j%3===1?0x731d1e:0x2e222c
+ box(paint,j,5.2,0,1.04,.44,10.4)
+ box(paint,j,4.76,-5.1,1,.76,.23)
+ if(j%2===0)box(0xffbf38,j,4.14,-4.96,.31,.46,.31)
+ }
+ return
+ }
  box(wall,0,h/2,0,13,h,9)
  box(0xffe7bb,0,h,0,13.5,.48,9.4)
  for(let j=-6;j<=6;j+=2)box(wall,j,h+.58,-4,1.35,.91,.95)
@@ -112,19 +203,25 @@ export function mount(canvas:HTMLCanvasElement,overlay:HTMLCanvasElement,state:a
  }
  if(i%3===0)for(let j=-5;j<=5;j++)box(j%2?0x128c88:0xfff1c5,j,4.9,-5.5,1,.38,2.4).rotation.x=-.22
  }
+ const obstacles=[...houses]
  function palm(x:number,z:number,h:number){
- mesh(town,'tube',0x92512a,x,h/2,z,.61,h,.6)
+ const tree=new T.Group()
+ tree.userData.house=obstacles.length
+ obstacles.push({x:x*10,y:z*10,w:31,d:31,low:false})
+ town.add(tree)
+ mesh(tree,'tube',0x92512a,x,h/2,z,.61,h,.6)
  for(let j=0;j<10;j++){
  const a=j*tau/10+h,r=j%2?1.84:1.48
- const l=mesh(town,'leaf',[0x187657,0x68ad32,0x339449][j%3],x+Math.sin(a)*r,h+(j%2?-.2:.8),z+Math.cos(a)*r,1.5,.74,5)
+ const l=mesh(tree,'leaf',[0x187657,0x68ad32,0x339449][j%3],x+Math.sin(a)*r,h+(j%2?-.2:.8),z+Math.cos(a)*r,1.5,.74,5)
  l.rotation.order='YXZ';l.rotation.y=a;l.rotation.x=j%2?.26:-.55
  }
- for(let j=0;j<3;j++)mesh(town,'ball',0xdb7a19,x+Math.sin(j*2)*.55,h-.65,z+Math.cos(j*2)*.55,.55,1,.52)
+ for(let j=0;j<3;j++)mesh(tree,'ball',0xdb7a19,x+Math.sin(j*2)*.55,h-.65,z+Math.cos(j*2)*.55,.55,1,.52)
  }
  houses.forEach((b,i)=>{
  const x=b.x/10,z=b.y/10
  house(z<0?Math.PI:0,i)
  palm(x-8.5,z+6,6+i%5)
+ if(b.rest)palm(x+8.6,z+6,8)
  if(i%2===0){
  mesh(town,'tube',0x393549,x+8,3,z-7,.18,6,.18)
  mesh(town,'cube',0xffe6a0,x+8,6,z-7,.74,1.2,.74)
@@ -135,10 +232,10 @@ export function mount(canvas:HTMLCanvasElement,overlay:HTMLCanvasElement,state:a
  mesh(town,'cube',0xb57441,b.x/10,.39,b.y/10,1,.78,7.6)
  mesh(town,'cube',0x488c3b,b.x/10,1.05,b.y/10,1.1,.7,7.6)
  }
- for(let i=0;i<56;i++)palm(151*Math.cos(i*tau/56),151*Math.sin(i*tau/56),7+i%6)
+ for(let i=-12;i<=12;i++)palm(151*Math.cos(i*tau/56),151*Math.sin(i*tau/56),7+i%6)
  // Batch scenery so mobile GPUs draw each shape and material once.
  town.updateMatrixWorld(true)
- const pieces=houses.map(()=>[] as {m:T.InstancedMesh,i:number,mat:T.Matrix4}[])
+ const pieces=obstacles.map(()=>[] as {m:T.InstancedMesh,i:number,mat:T.Matrix4}[])
  const hidden=new Set<number>(),empty=new T.Matrix4().makeScale(0,0,0)
  const batches=new Map<string,T.Mesh[]>()
  town.traverse(o=>{if(o instanceof T.Mesh){const key=o.geometry.uuid+o.material.uuid;if(!batches.has(key))batches.set(key,[]);batches.get(key)!.push(o)}})
@@ -150,20 +247,28 @@ export function mount(canvas:HTMLCanvasElement,overlay:HTMLCanvasElement,state:a
  if(id!==undefined)pieces[id].push({m,i,mat:o.matrixWorld})
  });scene.add(m)
  }
- const sign=texture(768,208,c=>{
+ function roadSign(jaw:boolean){return texture(768,208,c=>{
  c.fillStyle='#086457';c.fillRect(0,0,768,208);c.lineWidth=8;c.strokeStyle='white';c.strokeRect(7,7,754,194)
- c.fillStyle='white';c.textAlign='center';c.font='bold 95px Arial';c.fillText('المزاحمية',384,110)
- c.font='bold 44px Arial';c.fillText('AL MUZAHIMIYAH',384,171)
- })
- for(let i=0;i<4;i++){
- const g=new T.Group();scene.add(g);g.rotation.y=i*Math.PI/2
- const plate=new T.Mesh(new T.PlaneGeometry(16,4.4),new T.MeshBasicMaterial({map:sign}))
+ c.fillStyle='white';c.textAlign='center';c.font='bold 95px Arial';c.fillText(jaw?'جو':'المزاحمية',384,110)
+ c.font='bold 44px Arial';c.fillText(jaw?'JAW':'AL MUZAHIMIYAH',384,171)
+ })}
+ const sign=roadSign(false),jawSign=roadSign(true)
+ for(let i=0;i<6;i++){
+ const g=new T.Group();scene.add(g);g.rotation.y=(i%4)*Math.PI/2
+ if(i===4)g.position.z=-74
+ if(i===5){g.rotation.y=Math.PI;g.position.z=-192}
+ const plate=new T.Mesh(new T.PlaneGeometry(16,4.4),new T.MeshBasicMaterial({map:i===0||i===4?jawSign:sign}))
  plate.position.set(0,10,-58);g.add(plate)
  for(const x of [-7,7])mesh(g,'tube',0x394651,x,5,-58.3,.36,10,.36)
  }
- const line=new T.Mesh(new T.RingGeometry(.98,1,128),new T.MeshBasicMaterial({color:0x22fdea,side:T.DoubleSide}))
- line.rotation.x=-Math.PI/2;line.position.y=.06;scene.add(line)
- const flame=ignite(scene,camera)
+ const border=new T.BufferGeometry()
+ const edge=new T.BufferAttribute(new Float32Array(262*3),3),faces:number[]=[]
+ for(let i=0;i<130;i++){const j=i*2;faces.push(j,j+1,j+2,j+1,j+2,j+3)}
+ border.setAttribute('position',edge);border.setIndex(faces)
+ let prevRadius=0
+ const line=new T.Mesh(border,new T.MeshBasicMaterial({color:0x22fdea,side:T.DoubleSide}))
+ line.frustumCulled=false;scene.add(line)
+ const flame=ignite(scene,camera,dune)
  const figures=new Map<number,ReturnType<typeof person>>()
  let w=0,h=0,raf=0,prev=performance.now(),first=true
  const ground=new T.Vector3(),v=new T.Vector3(),focus=new T.Vector3()
@@ -196,7 +301,7 @@ export function mount(canvas:HTMLCanvasElement,overlay:HTMLCanvasElement,state:a
  f.root.visible=true
  const dx=p.x/10-pos.x,dz=p.y/10-pos.z,dist=Math.hypot(dx,dz)
  const a=1-Math.exp(-dt/59)
- pos.x+=dx*a;pos.z+=dz*a
+ pos.x+=dx*a;pos.z+=dz*a;pos.y=dune(pos.x,pos.z)
  if(dist>.09){
  const turn=Math.atan2(dx,dz)-f.body.rotation.y
  f.body.rotation.y+=Math.atan2(Math.sin(turn),Math.cos(turn))*Math.min(1,dt*.02)
@@ -214,12 +319,14 @@ export function mount(canvas:HTMLCanvasElement,overlay:HTMLCanvasElement,state:a
  }
  focus.lerp(figures.get(player.id)!.root.position,1-Math.exp(-dt/38))
  const back=w<h?21:18
- camera.position.set(focus.x+sn*back,16.5,focus.z+cs*back)
- camera.lookAt(focus.x-sn*8,1.8,focus.z-cs*8)
+ camera.position.set(focus.x+sn*back,16.5+focus.y,focus.z+cs*back)
+ const vista=T.MathUtils.smoothstep(-focus.z,115,155)
+ haze.density=.008-.0037*vista
+ camera.lookAt(focus.x-sn*8,1.8+focus.y+3.2*vista,focus.z-cs*8)
  const eye={x:camera.position.x*10,y:camera.position.z*10}
  const hero={x:focus.x*10,y:focus.z*10}
  // Hide only buildings between the chase camera and its subject.
- houses.forEach((lot,index)=>{
+ obstacles.forEach((lot,index)=>{
  const occluded=hits(eye,hero,lot,8)
  if(occluded===hidden.has(index))return
  if(occluded)hidden.add(index);else hidden.delete(index)
@@ -228,7 +335,15 @@ export function mount(canvas:HTMLCanvasElement,overlay:HTMLCanvasElement,state:a
  part.m.instanceMatrix.needsUpdate=true
  }
  })
- line.scale.setScalar(s.radius/10);line.material.color.setHex(s.heat===2?0xff5629:0x4affff)
+ if(Math.abs(prevRadius-s.radius)>.35){
+ prevRadius=s.radius
+ for(let i=0;i<=130;i++)for(let j=0;j<2;j++){
+ const a=(i<=64?i:i===130?128:i-1)/128*tau,r=s.radius/10-j*1.2,x=r*Math.cos(a),z=r*Math.sin(a)-(i>64&&i<130?extension/10:0)
+ edge.setXYZ(2*i+j,x,dune(x,z)+.18,z)
+ }
+ border.setDrawRange(0,faces.length);edge.needsUpdate=true
+ }
+ line.material.color.setHex(s.heat===2?0xff5629:0x4affff)
  for(const f of figures.values()){
  if(f.root.visible&&f.root.position.distanceTo(ground.copy(camera.position).setY(0))<7)f.root.visible=false
  }
@@ -240,7 +355,9 @@ export function mount(canvas:HTMLCanvasElement,overlay:HTMLCanvasElement,state:a
  function dot(x:number,y:number,r:number,col:string){ctx.beginPath();ctx.arc(x,y,r,0,tau);ctx.fillStyle=col;ctx.fill()}
  dot(mx,my,r+2,'#ffdc8f');dot(mx,my,r,'#141a36da')
  ctx.save();ctx.translate(mx,my);ctx.rotate(yaw.current)
- const mapScale=(r-6)/s.radius
+ const mapScale=(r-6)/(s.radius+extension/2)
+ ctx.translate(0,extension*.5*mapScale)
+ ctx.fillStyle='#c2723588';ctx.beginPath();ctx.arc(0,-extension*mapScale,s.radius*mapScale,Math.PI,tau);ctx.lineTo(s.radius*mapScale,-1310*mapScale);ctx.lineTo(-s.radius*mapScale,-1310*mapScale);ctx.fill()
  ctx.fillStyle='#e1be916b'
  for(const lot of houses)ctx.fillRect((lot.x-lot.w)*mapScale,(lot.y-lot.d)*mapScale,lot.w*2*mapScale,lot.d*2*mapScale)
  ctx.restore()
@@ -250,7 +367,7 @@ export function mount(canvas:HTMLCanvasElement,overlay:HTMLCanvasElement,state:a
  for(const p of s.players){
  const f=figures.get(p.id)!,pos=f.root.position,b=p.id===s.holder
  const self=p.id===me.current
- v.copy(pos);v.y=(b?12:6.25)+f.body.position.y;v.project(camera)
+ v.copy(pos);v.y=pos.y+(b?12:6.25)+f.body.position.y;v.project(camera)
  if(f.root.visible&&clear(hero,p)&&v.z<1&&v.z>-1&&Math.abs(v.x)<1){
  const y=(1-v.y)*h/2
  const label=(b?'💣 ':'')+(self?'أنت':p.name)+(p.fx>=0?' '+['⚡','❄️','🛡️','👻','🧊'][p.fx]:'')
@@ -260,8 +377,8 @@ export function mount(canvas:HTMLCanvasElement,overlay:HTMLCanvasElement,state:a
  ctx.beginPath();ctx.roundRect(x-width/2,y-17,width,24,9);ctx.fill()
  ctx.fillStyle='white';ctx.fillText(label,x,y)
  }
- const k=(r-6)/(s.radius/10)
- dot(mx+(pos.x*cs-pos.z*sn)*k,my+(pos.x*sn+pos.z*cs)*k,b?5:3.4,b?'#ff5444':self?'#30fafa':'#ffdf91')
+ const k=mapScale*10,mapZ=pos.z+extension/20
+ dot(mx+(pos.x*cs-mapZ*sn)*k,my+(pos.x*sn+mapZ*cs)*k,b?5:3.4,b?'#ff5444':self?'#30fafa':'#ffdf91')
  }
  }
  raf=requestAnimationFrame(draw)
