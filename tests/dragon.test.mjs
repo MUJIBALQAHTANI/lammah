@@ -14,7 +14,7 @@ test('one rival only, including after respawn',()=>{
  assert.notEqual(s.worms[1],bot)
  assert.equal(new Set(skinColors).size,6)
 })
-for(const score of [1,15,121,500,1000,10001])test('private, exact, single claim at '+score,()=>{
+for(const score of [1,15,121,500,1000,10001])test('outsider cannot collect, exact owner claim at '+score,()=>{
  const s=seed(0)
  const a=spawn(s,'a','a',0,0),b=spawn(s,'b','b',1,1)
  owners.set(a,'private');owners.set(b,'other')
@@ -26,7 +26,7 @@ for(const score of [1,15,121,500,1000,10001])test('private, exact, single claim 
  collisions(s)
  assert(a.dead)
  assert.equal(s.trails.get('private').score,score)
- b.path=[[0,100]];recover(s,b)
+ const outsider=spawn(s,'c','b',1,1);owners.set(outsider,'stranger');outsider.path=[[0,100]];recover(s,outsider);assert.equal(outsider.score,0)
  assert.equal(b.score,0)
  const r=spawn(s,'new','changed',2,3)
  owners.set(r,'private')
@@ -134,4 +134,46 @@ test('bounded food and spawn paths for a full arena',()=>{
  stock(s)
  assert.equal(s.worms.length,21)
  assert(s.worms.every(w=>w.path.every(p=>p.every(v=>v>=26&&v<=size-26))))
+})
+
+import {prizes} from '../app/worms/engine.ts'
+function duel(score){
+ const s=seed(0),a=spawn(s,'a','a',0,0),b=spawn(s,'b','b',1,1)
+ owners.set(a,'private');owners.set(b,'hunter')
+ a.score=score;a.shield=b.shield=0
+ a.path=Array.from({length:100},(_,i)=>[500+i*8,800])
+ b.path=[[500,1200],[500,800]]
+ s.worms=[a,b];s.food=[]
+ collisions(s)
+ assert(a.dead);assert.equal(b.kills,1);assert.equal(s.food.length,0)
+ return {s,a,b}
+}
+for(const score of [1,2,101,500,2000])test('hunter collects only touched gems once, conserved total '+score,()=>{
+ const {s,b}=duel(score)
+ const gems=prizes(s,b)
+ assert.equal(gems.reduce((sum,g)=>sum+g.value,0),Math.min(250,Math.floor(score/2)))
+ const respawn=spawn(s,'new','a',0,0);owners.set(respawn,'private')
+ assert.deepEqual(prizes(s,respawn),[])
+ for(const g of gems){
+ b.path=[g.point];const before=b.score
+ recover(s,b);recover(s,b)
+ assert.equal(b.score,before+g.value)
+ assert.equal(s.trails.get('private').score+b.score,score)
+ }
+ respawn.path=[[500,800]];recover(s,respawn)
+ assert.equal(respawn.score+b.score,score)
+})
+test('partial pickup ends on owner return or expiry',()=>{
+ for(const expired of [true,false]){
+ const {s,b}=duel(100)
+ const gems=prizes(s,b)
+ b.path=[gems[0].point];recover(s,b)
+ assert.equal(b.score,10)
+ const r=spawn(s,'new','a',0,0);owners.set(r,'private');r.path=[[500,800]]
+ if(expired)s.at=20000
+ else recover(s,r)
+ b.path=[gems[1].point];recover(s,b)
+ assert.equal(b.score,10);assert.deepEqual(prizes(s,b),[])
+ recover(s,r);assert.equal(r.score,90)
+ }
 })

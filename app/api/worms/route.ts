@@ -1,14 +1,15 @@
 import {createHash} from "node:crypto"
-import {capacity,colors,seed,simulate,spawn,World,stock,dragons,owners} from '../../worms/engine'
+import {capacity,colors,seed,simulate,spawn,World,stock,dragons,owners,prizes} from '../../worms/engine'
 const respond=(data:any,status=200)=>({data,status})
 function snapshot(s:World,id:string,compact:boolean,blue=false){
  const self=s.worms.find(w=>w.id===id)
  const owner=self&&owners.get(self)
  const trail=owner?s.trails.get(owner):undefined
+ const loot=self?prizes(s,self):[]
  const worms=s.worms.filter(o=>!o.dead||o.id===id)
- if(!compact)return respond({id,trail,at:s.at,food:s.food,worms})
+ if(!compact)return respond({id,trail,loot:loot.length?loot:undefined,at:s.at,food:s.food,worms})
  // Keep the head and tail exact. Sample the body at 24-unit intervals for display only.
- return respond({id,trail,at:s.at,age:Math.max(0,Date.now()-s.at),food:s.food.map(([x,y,n])=>(x*4096+y)*8+(n===7&&!blue?6:n)),worms:worms.map(w=>{
+ return respond({id,trail,loot:loot.length?loot:undefined,at:s.at,age:Math.max(0,Date.now()-s.at),food:s.food.map(([x,y,n])=>(x*4096+y)*8+(n===7&&!blue?6:n)),worms:worms.map(w=>{
  const path:number[]=[]
  for(let j=0;j<w.path.length;j+=3)path.push(Math.round(w.path[j][0])*4096+Math.round(w.path[j][1]))
  const end=w.path[w.path.length-1]

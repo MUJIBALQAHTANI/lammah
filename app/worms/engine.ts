@@ -6,7 +6,9 @@ export type Worm={id:string,name:string,pic:number,color:number,path:Point[],ang
 export const skinColors=[6,4,3,0,1,2]
 export type Trail={score:number,points:Point[],at:number}
 export const owners=new WeakMap<Worm,string>()
-export type World={trails:Map<string,Trail>,at:number,worms:Worm[],food:Food[]}
+type Prize={point:Point,value:number}
+type Claim={hunter:Worm,owner?:string,expires:number,gems:Prize[]}
+export type World={claims:Claim[],trails:Map<string,Trail>,at:number,worms:Worm[],food:Food[]}
 export const bound=(x:number,margin=0)=>Math.min(size-margin,Math.max(margin,x))
 export const distance=(a:Point,b:Point)=>(a[0]-b[0])**2+(a[1]-b[1])**2
 export const radius=(w:Worm)=>14+Math.min(10,Math.sqrt(w.score)*.72)
@@ -30,7 +32,7 @@ export function spawn(s:World,id:string,name:string,pic:number,color:number):Wor
  path:Array.from({length:17},(_,i)=>[place(p[0]-i*8*Math.cos(a)),place(p[1]-i*8*Math.sin(a))])}
 }
 export function seed(now:number):World{
- const s:World={trails:new Map(),at:now,worms:[],food:[]}
+ const s:World={claims:[],trails:new Map(),at:now,worms:[],food:[]}
  fill(s);return s
 }
 function fill(s:World){
@@ -89,14 +91,43 @@ export function advance(w:Worm,ms:number){
  }
 
 }
-// The private balance is separate from public food and cannot be claimed by name.
+// Only the surviving human hunter sees this offer. The owner's balance
+// remains intact until pickup. Never expose the private owner key.
+function offer(s:World,victim:Worm,hunter:Worm,owner?:string){
+ const amount=Math.min(250,Math.floor(victim.score/2))
+ if(!amount)return
+ const count=Math.min(5,amount,Math.ceil(victim.path.length/8))
+ const gems:Prize[]=[]
+ for(let i=0;i<count;i++){
+ const point=victim.path[Math.floor((i+.5)*victim.path.length/count)]
+ gems.push({point,value:Math.floor(amount/count)+(i<amount%count?1:0)})
+ }
+ s.claims.push({hunter,owner,expires:s.at+20000,gems})
+}
+export function prizes(s:World,w:Worm){
+ return s.claims.filter(c=>c.hunter===w&&!w.dead&&c.expires>s.at).flatMap(c=>c.gems)
+}
 export function recover(s:World,w:Worm){
+ if(w.dead||w.bot)return
  const owner=owners.get(w)
- if(!owner||w.dead)return
- const trail=s.trails.get(owner)
- if(!trail||!trail.points.some(p=>distance(w.path[0],p)<(radius(w)+24)**2))return
+ const near=(p:Point)=>distance(w.path[0],p)<(radius(w)+24)**2
+ const trail=owner&&s.trails.get(owner)
+ if(owner&&trail&&trail.points.some(near)){
  s.trails.delete(owner)
+ s.claims=s.claims.filter(c=>c.owner!==owner)
  gain(w,trail.score)
+ }
+ for(const c of s.claims){
+ if(c.hunter!==w||c.expires<=s.at)continue
+ const balance=c.owner?s.trails.get(c.owner):undefined
+ if(c.owner&&!balance)continue
+ c.gems=c.gems.filter(g=>{
+ if(!near(g.point))return true
+ if(balance)balance.score-=g.value
+ gain(w,g.value)
+ return false
+ })
+ }
 }
 export function collisions(s:World){
  const alive=s.worms.filter(w=>!w.dead&&w.shield<=0)
@@ -108,15 +139,20 @@ export function collisions(s:World){
  }
  for(const [w,killer] of lost){
  killer.kills++
- eliminate(s,w,killer.name)
+ eliminate(s,w,killer.name,lost.has(killer)||killer.bot?undefined:killer)
  }
 }
-function eliminate(s:World,w:Worm,cause:string){
+function eliminate(s:World,w:Worm,cause:string,hunter?:Worm){
  w.dead=cause;w.seen=s.at;w.boost=false
  const owner=owners.get(w)
+ s.claims=s.claims.filter(c=>c.hunter!==w&&(!owner||c.owner!==owner))
  if(owner){
  const score=w.score+(s.trails.get(owner)?.score||0)
  if(score>0)s.trails.set(owner,{score,at:s.at,points:w.path.filter((_,i)=>i%4===0||i===w.path.length-1)})
+ }
+ if(hunter&&w.score>0){
+ offer(s,w,hunter,owner)
+ return
  }
  for(let i=0;i<w.path.length&&s.food.length<foodCount+92;i+=3){
  const [x,y]=w.path[i]
@@ -125,6 +161,7 @@ function eliminate(s:World,w:Worm,cause:string){
 }
 export function tick(s:World){
  s.at+=step
+ if(s.claims.length)s.claims=s.claims.filter(c=>c.expires>s.at&&c.gems.length&&!c.hunter.dead&&s.worms.includes(c.hunter))
  if(Math.floor(s.at/step)%3===0)think(s)
  for(const w of s.worms){
  if(w.dead)continue

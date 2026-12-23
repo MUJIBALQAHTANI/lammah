@@ -34,6 +34,7 @@ export default function Worms(){
  if(data)return a.decodeAudioData(data).then(b=>clips.current[key]=b)
  }).catch(()=>{})
  }
+ const [loot,setLoot]=useState(0)
  const [balance,setBalance]=useState(0)
  const [ping,setPing]=useState(0),[call,show]=useState<{player:Worm,pos:number}>()
  const voice=useRef<AudioBufferSourceNode|null>(null),timeout=useRef(0),speaking=useRef(false)
@@ -158,6 +159,7 @@ export default function Worms(){
  if(elapsed>1600&&lastPacket-lastFrame<120&&!s.worms.some(v=>v.id===s.id&&v.dead))return
  lastFrame=lastPacket
  stamp=s.at
+ setLoot(s.loot?.reduce((sum,g)=>sum+g.value,0)||0)
  setBalance(s.trail?.score||0)
  unpack(s)
  const w=s.worms.find(a=>a.id===s.id)
@@ -220,7 +222,7 @@ export default function Worms(){
  <div className="skinTitle">اختر درع التنين</div>
  <div className="palette">{skinColors.map((col,i)=><button key={col} aria-label={labels[i]} aria-pressed={col===color} onClick={()=>tint(col)}><span style={pattern(i)}/>{labels[i]}</button>)}</div>
  <button className="wGo" disabled={!name.trim()||mode!=='setup'} onClick={play}>{mode==='loading'?'نجهّز اللعبة…':mode==='joining'?'ندخل الساحة…':'العب الآن'}</button>
- <p>بعد الهزيمة، العب مجددًا من نفس التبويب واتبع النجمة الذهبية لاستعادة نقاطك.</p>
+ <p>أقصيت تنين؟ اجمع الجواهر البنفسجية خلال ٢٠ ثانية قبل ما يسترجع أثره. لك حتى نصف نقاطه بحد أقصى ٢٥٠. إذا انهزمت ارجع من نفس التبويب للمس النجمة الذهبية واسترجاع المتبقي.</p>
  <p>وجّه بالماوس أو اسحب بإصبعك. اجمع الأكل ثم اضغط مطوّلًا على ⚡ للتسريع. كل نصف ثانية تستهلك نقطة وتقصّر ذيلك.</p>
  <p>⚠️ الاصطدام بالحواجز المضيئة ينهي لعبك حتى أثناء حماية البداية. 💎 ثلاث وجبات زرقاء تتجدّد على الخريطة، كل وجبة بـ١٥ نقطة والنجمة بـ٥ نقاط. تجنّب الاصطدام برأسك بجسم منافس. رأس برأس يخسر الاثنان.</p>
  <small>أفضل نتيجة على جهازك {best}  •  ٢٠ لاعبًا + لهيب</small>
@@ -230,7 +232,7 @@ export default function Worms(){
  {call&&<div className="rankCall" role="status"><Portrait n={call.player.pic}/><span>🎙️ {call.player.name}<br/>{call.pos===1?'👑 في الصدارة':'↑ تقدّم للمركز '+call.pos}</span></div>}
  <div className="wRank">{rank.slice(0,3).map((w,i)=><div key={w.id} style={{color:colors[w.color]}}>{w.bot?<Badge i={w.pic}/>:<Portrait n={w.pic}/>}<bdi>{i===0?'👑 ':''}{w.name}</bdi> <strong>{w.score}</strong></div>)}</div>
  <div className={'dragonWatch level'+danger}>{dragons.map((n,i)=><span key={n} className={rank.some(o=>o.bot&&o.pic===i)?'':'out'}><Badge i={i}/></span>)}<b>{['لهيب','⚡ مطاردة','🔥 مطاردة شرسة'][danger]}</b></div>
- {balance>0&&<div className="trailLabel">✦ أثرك الذهبي · {balance}</div>}
+ {(balance>0||loot>0)&&<div className="trailLabel">{loot>0&&<div style={{color:'#f1aaff'}}>◆ غنيمة متاحة · {loot}</div>}{balance>0&&<div>✦ أثرك الذهبي · {balance}</div>}</div>}
  {hero.shield>0&&<b className="safe">🛡️ حماية من المنافسين</b>}
  <div className="wBtns">{audioButton}<button onClick={leave}>خروج</button></div>
  <button aria-label={hero.score?'تسريع، رصيدك '+hero.score+' نقطة':'التسريع متوقف، اجمع الأكل'} aria-disabled={!hero.score} className={'turbo'+(hero.boost?' rushing':'')}
@@ -241,6 +243,6 @@ export default function Worms(){
  }} onLostPointerCapture={()=>control.current.boost=false} onPointerUp={()=>control.current.boost=false} onPointerCancel={()=>control.current.boost=false}>
  <span>⚡<small>{hero.score?'تسريع':'اجمع الأكل'}</small></span></button>
  </div>}
- {lost&&hero&&<div className="lost"><div><Portrait n={hero.pic}/><h1>محاولة حلوة يا {hero.name}!</h1><p>اصطدمت بـ {hero.dead}</p><h2>⭐ {hero.score} نقطة　🎯 {hero.kills} إقصاء</h2><p>أفضل نتيجة لك {best}</p>{balance>0&&<p style={{color:"#ffdc77"}}>✦ المس أثرك الذهبي بعد العودة لاستعادة {balance} نقطة</p>}<button className="wGo" onClick={play}>العب مجددًا</button><button onClick={leave}>تغيير الشخصية واللون</button></div></div>}
+ {lost&&hero&&<div className="lost"><div><Portrait n={hero.pic}/><h1>محاولة حلوة يا {hero.name}!</h1><p>اصطدمت بـ {hero.dead}</p><h2>⭐ {hero.score} نقطة　🎯 {hero.kills} إقصاء</h2><p>أفضل نتيجة لك {best}</p>{balance>0&&<p style={{color:"#ffdc77"}}>✦ ارجع لأثرك الذهبي بسرعة لاستعادة المتبقي من {balance} نقطة</p>}<button className="wGo" onClick={play}>العب مجددًا</button><button onClick={leave}>تغيير الشخصية واللون</button></div></div>}
  {notice&&<aside>{notice}</aside>}</div>
 }

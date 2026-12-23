@@ -1,5 +1,5 @@
 import {colors,skinColors,type Trail,bound,radius,size,advance,type Worm,type Point,type World} from './engine'
-export type Frame=Omit<World,"trails">&{trail?:Trail,id:string,age?:number}
+export type Frame=Omit<World,"trails">&{trail?:Trail,loot?:{point:Point,value:number}[],id:string,age?:number}
 export type Input={angle:number|null,boost:boolean,stick:number[]}
 export function unpack(s:Frame){
  const point=(v:number):Point=>[v>>12,v&4095]
@@ -134,6 +134,18 @@ export function renderer(canvas:HTMLCanvasElement,input:Input){
  c.drawImage(fruit[n],x-sz,y-sz,sz*2,sz*2)
  }
  c.shadowBlur=0
+ if(world.loot&&!self.dead){
+ c.save();c.textAlign='center';c.textBaseline='middle';c.font='bold 14px Arial'
+ for(const {point,value} of world.loot){
+ const [x,y]=project(point),r=15+2*Math.sin(t*.007)
+ circle(x,y,r+7,'#c646ff55')
+ c.save();c.translate(x,y);c.rotate(Math.PI/4)
+ c.fillStyle='#8825d6';c.strokeStyle='#ffd6ff';c.lineWidth=2
+ c.fillRect(-11,-11,22,22);c.strokeRect(-11,-11,22,22)
+ c.restore();c.fillStyle='white';c.fillText(String(value),x,y)
+ }
+ c.restore()
+ }
  if(world.trail&&!self.dead){
  const trail=world.trail
  c.save()
@@ -240,6 +252,9 @@ export function renderer(canvas:HTMLCanvasElement,input:Input){
  c.save();c.translate(x,y);c.rotate(Math.PI/4);c.fillStyle=colors[w.color];c.fillRect(-3,-3,6,6);c.strokeStyle='#fff';c.lineWidth=1;c.strokeRect(-3,-3,6,6);c.restore()
  }else{circle(x,y,2.7,colors[w.color]);ring(x,y,3,'#fff',.8)}
  if(w===leader)ring(x,y,7+Math.sin(t*.006),'#ffd361',1.4)
+ }
+ if(!self.dead)for(const {point:[x,y]} of world.loot||[]){
+ circle(mapX(x),mapY(y),4,'#da61ff');ring(mapX(x),mapY(y),4,'#fff',1)
  }
  if(world.trail&&!self.dead){
  const [x,y]=world.trail.points[0]
