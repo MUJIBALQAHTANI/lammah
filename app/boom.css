@@ -221,3 +221,9 @@
 
 .bRoom .bGold.addTrio{font-size:21px;padding:7px 24px;margin:6px auto 12px;border-radius:18px}
 .addTrio small{display:block;font:700 13px/1.5 Arial;color:#642432}
+
+@media(pointer:coarse){
+ .inTown .bPad{height:clamp(90px,14dvh,116px);max-height:none;align-self:flex-end;flex:none;-webkit-touch-callout:none}
+ .inTown .bPad i{pointer-events:none}
+ .inTown .townView,.inTown .bDock{-webkit-user-select:none;-webkit-touch-callout:none}
+}

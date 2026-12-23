@@ -47,15 +47,46 @@ export default function Boom(){
  el.style.setProperty('--my',dy*scale+'px')
  }
  }
- function release(e:React.PointerEvent<HTMLCanvasElement>){
+ const thumb=useRef<{id:number,x:number,y:number,left:number,top:number}|null>(null)
+ function startThumb(e:React.PointerEvent,fromPad=false){
+ if(thumb.current||!pad.current)return
+ const r=pad.current.getBoundingClientRect()
+ const left=r.left+r.width/2,top=r.top+r.height/2
+ thumb.current={id:e.pointerId,left,top,x:fromPad?left:e.clientX,y:fromPad?top:e.clientY}
+ slideThumb(e)
+ }
+ function slideThumb(e:React.PointerEvent){
+ const t=thumb.current,el=pad.current
+ if(!t||t.id!==e.pointerId||!el)return
+ // Follow the finger once outside the stick radius so reversing stays short.
+ const dx=e.clientX-t.x,dy=e.clientY-t.y,d=Math.hypot(dx,dy)
+ const radius=30,k=Math.min(1,radius/(d||1))
+ t.x=e.clientX-dx*k;t.y=e.clientY-dy*k
+ const speed=Math.max(0,Math.min(1,(d-3)/20))/(d||1)
+ walk(dx*speed,dy*speed)
+ el.style.transform='translate3d('+(t.x-t.left)+'px,'+(t.y-t.top)+'px,0)'
+ el.style.setProperty('--dx',dx*k+'px')
+ el.style.setProperty('--dy',dy*k+'px')
+ }
+ function release(e:React.PointerEvent){
  if(cameraDrag.current?.id===e.pointerId)cameraDrag.current=null
- if(mouse.current?.id===e.pointerId)stop()
+ if(mouse.current?.id===e.pointerId||thumb.current?.id===e.pointerId)stop()
+ }
+ function endPad(e:React.PointerEvent){
+ if(!flat&&e.pointerType==='touch')release(e)
+ else stop()
  }
  function turn(e:any){
  const drag=cameraDrag.current
  if(!drag||drag.id!==e.pointerId)return
  manual.current=performance.now()+1450
- yaw.current-=(e.clientX-drag.x)*.008
+ const delta=-(e.clientX-drag.x)*.008
+ yaw.current+=delta
+ if(thumb.current&&steering.current!==null){
+ steering.current+=delta
+ const {x,y}=move.current
+ move.current={x:x*Math.cos(delta)+y*Math.sin(delta),y:y*Math.cos(delta)-x*Math.sin(delta)}
+ }
  drag.x=e.clientX
  }
 
@@ -155,13 +186,16 @@ export default function Boom(){
  walk(x*Math.cos(old)-y*Math.sin(old),x*Math.sin(old)+y*Math.cos(old))
  }
  function stop(){
+ thumb.current=null
+ pad.current?.style.removeProperty("transform")
  mouse.current=null
  if(ring.current)ring.current.hidden=true
  steering.current=null;pad.current?.style.removeProperty("--dx");pad.current?.style.removeProperty("--dy");move.current={x:0,y:0};J(null)}
  useEffect(()=>{
  function reset(){cameraDrag.current=null;stop()}
  window.addEventListener('blur',reset)
- return()=>window.removeEventListener('blur',reset)
+ window.addEventListener('orientationchange',reset)
+ return()=>{window.removeEventListener('blur',reset);window.removeEventListener('orientationchange',reset)}
  },[])
  const play=g?.phase==='play',mine=g?.holder===me.current,h=g?.players.find((p:any)=>p.id===g.holder)
  useEffect(()=>{
@@ -239,9 +273,12 @@ export default function Boom(){
  e.currentTarget.setPointerCapture(e.pointerId)
  if(e.pointerType==='mouse'&&e.button===0){
  if(g.alive)drive(e,true)
- }else cameraDrag.current={id:e.pointerId,x:e.clientX}
+ }else if(e.pointerType==='touch'&&g.alive&&e.clientX<innerWidth*.5&&!thumb.current){
+ startThumb(e)
+ }else if(!cameraDrag.current)cameraDrag.current={id:e.pointerId,x:e.clientX}
  }} onPointerMove={e=>{
- if(cameraDrag.current?.id===e.pointerId)turn(e)
+ if(thumb.current?.id===e.pointerId)slideThumb(e)
+ else if(cameraDrag.current?.id===e.pointerId)turn(e)
  else if(mouse.current?.id===e.pointerId){
  if(e.buttons&1)drive(e)
  else stop()
@@ -269,9 +306,17 @@ export default function Boom(){
  {bots&&!play&&<a className="botExit" href="/lammah/boom/">تغيير الصالة</a>}
  {play&&g.alive?<><button className="bGold bSkill" onPointerDown={()=>send({...move.current,use:true})} disabled={!!locked} onClick={e=>{if(!e.detail)send({...move.current,use:true})}}>{powers[power]} {g.cool?g.cool+' ث':locked?'· بعد التمرير':''}</button>
  <div className="bPad" aria-label="عصا التحكم" ref={pad}
- onPointerDown={e=>{e.currentTarget.setPointerCapture(e.pointerId);steer(e)}}
- onPointerMove={e=>{if(e.currentTarget.hasPointerCapture(e.pointerId))steer(e)}}
- onLostPointerCapture={stop} onPointerUp={stop} onPointerCancel={stop}><i/></div></>
+ onPointerDown={e=>{
+ e.currentTarget.setPointerCapture(e.pointerId)
+ if(!flat&&e.pointerType==='touch')startThumb(e,true)
+ else steer(e)
+ }}
+ onPointerMove={e=>{
+ if(!e.currentTarget.hasPointerCapture(e.pointerId))return
+ if(!flat&&e.pointerType==='touch')slideThumb(e)
+ else steer(e)
+ }}
+ onLostPointerCapture={endPad} onPointerUp={endPad} onPointerCancel={endPad}><i/></div></>
  :play||g.phase==='end'?<button className="bGold bReplay" aria-pressed={queued} onClick={()=>queue(!queued)}>{queued?'✓ جاهز للتالية · إلغاء':'↻ إعادة الجولة'}</button>:<BoomHelp/>}
  <details className="bChat"><summary>🎙️ الصوت · {g.count} متصل</summary><Lounge viewer={false} revision={0} seats={[]}/></details></div>
  </>}
