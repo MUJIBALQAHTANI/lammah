@@ -121,7 +121,7 @@ function mountains(scene:T.Scene){
  scene.add(new T.Mesh(g,new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide,flatShading:true})))
 }
 
-export function mount(canvas:HTMLCanvasElement,overlay:HTMLCanvasElement,state:any,me:any,yaw:any,manual:any){
+export function mount(canvas:HTMLCanvasElement,overlay:HTMLCanvasElement,state:any,me:any,yaw:any,manual:any,touchMode:{current:boolean}){
  const renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:true,powerPreference:'high-performance'})
  const scene=new T.Scene(),camera=new T.PerspectiveCamera(59,1,.1,270),ctx=overlay.getContext('2d')!
  const haze=scene.fog=new T.FogExp2(0xffdba5,.008)
@@ -288,7 +288,8 @@ export function mount(canvas:HTMLCanvasElement,overlay:HTMLCanvasElement,state:a
  const player=s.players.find((p:any)=>p.id===me.current)||s.players.find((p:any)=>p.id===s.holder)||s.players[0]
  if(first){yaw.current=Math.atan2(player.x,player.y);first=false;focus.set(player.x/10,0,player.y/10)}
  const tracked=figures.get(player.id)
- if(tracked&&t>manual.current){
+ const touch=touchMode.current&&s.alive
+ if(!touch&&tracked&&t>manual.current){
  const delta=tracked.body.rotation.y+Math.PI-yaw.current
  yaw.current+=Math.atan2(Math.sin(delta),Math.cos(delta))*(1-Math.exp(-dt/165))
  }
@@ -300,7 +301,7 @@ export function mount(canvas:HTMLCanvasElement,overlay:HTMLCanvasElement,state:a
  const f=figures.get(p.id)!,pos=f.root.position
  f.root.visible=true
  const dx=p.x/10-pos.x,dz=p.y/10-pos.z,dist=Math.hypot(dx,dz)
- const a=1-Math.exp(-dt/59)
+ const a=1-Math.exp(-dt/(touch&&p.id===me.current ? 32 : 59))
  pos.x+=dx*a;pos.z+=dz*a;pos.y=dune(pos.x,pos.z)
  if(dist>.09){
  const turn=Math.atan2(dx,dz)-f.body.rotation.y
@@ -317,7 +318,7 @@ export function mount(canvas:HTMLCanvasElement,overlay:HTMLCanvasElement,state:a
  f.bomb.visible=p.id===s.holder
  f.bomb.scale.setScalar(.95+Math.sin(t*.012)*.1)
  }
- focus.lerp(figures.get(player.id)!.root.position,1-Math.exp(-dt/38))
+ focus.lerp(figures.get(player.id)!.root.position,1-Math.exp(-dt/(touch ? 22 : 38)))
  const back=w<h?21:18
  camera.position.set(focus.x+sn*back,16.5+focus.y,focus.z+cs*back)
  const vista=T.MathUtils.smoothstep(-focus.z,115,155)

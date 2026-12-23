@@ -17,9 +17,11 @@ export default function Boom(){
  const yaw=useRef(0),canvas=useRef<HTMLCanvasElement>(null),overlay=useRef<HTMLCanvasElement>(null)
  const cameraDrag=useRef<{id:number,x:number}|null>(null)
  const steering=useRef<number|null>(null),manual=useRef(0)
+ const flushMotion=useRef(()=>{})
  function walk(x:number,y:number){
  const a=steering.current??=yaw.current
  move.current={x:x*Math.cos(a)+y*Math.sin(a),y:y*Math.cos(a)-x*Math.sin(a)}
+ if(thumb.current)flushMotion.current()
  }
  const mouse=useRef<{id:number,x:number,y:number}|null>(null)
  const ring=useRef<HTMLDivElement>(null)
@@ -47,10 +49,13 @@ export default function Boom(){
  el.style.setProperty('--my',dy*scale+'px')
  }
  }
+ const touchMode=useRef(false)
  const thumb=useRef<{id:number,x:number,y:number,left:number,top:number}|null>(null)
  function startThumb(e:React.PointerEvent,fromPad=false){
  if(thumb.current||!pad.current)return
  const r=pad.current.getBoundingClientRect()
+ touchMode.current=true
+ steering.current=yaw.current
  const left=r.left+r.width/2,top=r.top+r.height/2
  thumb.current={id:e.pointerId,left,top,x:fromPad?left:e.clientX,y:fromPad?top:e.clientY}
  slideThumb(e)
@@ -58,11 +63,11 @@ export default function Boom(){
  function slideThumb(e:React.PointerEvent){
  const t=thumb.current,el=pad.current
  if(!t||t.id!==e.pointerId||!el)return
- // Follow the finger once outside the stick radius so reversing stays short.
+ // Keep one origin throughout the gesture, even when the finger leaves the pad.
  const dx=e.clientX-t.x,dy=e.clientY-t.y,d=Math.hypot(dx,dy)
- const radius=30,k=Math.min(1,radius/(d||1))
- t.x=e.clientX-dx*k;t.y=e.clientY-dy*k
- const speed=Math.max(0,Math.min(1,(d-3)/20))/(d||1)
+ const radius=el.offsetWidth*.26,k=Math.min(1,radius/(d||1))
+ const speed=Math.max(0,Math.min(1,(d-4)/18))/(d||1)
+ steering.current=yaw.current
  walk(dx*speed,dy*speed)
  el.style.transform='translate3d('+(t.x-t.left)+'px,'+(t.y-t.top)+'px,0)'
  el.style.setProperty('--dx',dx*k+'px')
@@ -80,7 +85,7 @@ export default function Boom(){
  const drag=cameraDrag.current
  if(!drag||drag.id!==e.pointerId)return
  manual.current=performance.now()+1450
- const delta=-(e.clientX-drag.x)*.008
+ const delta=-(e.clientX-drag.x)*(touchMode.current ? .006 : .008)
  yaw.current+=delta
  if(thumb.current&&steering.current!==null){
  steering.current+=delta
@@ -136,12 +141,16 @@ export default function Boom(){
  let reason='انقطع الاتصال، ادخل مجددًا'
  ws.onopen=()=>send({op:'join',bots,name,pic,suit,power,watch})
  let sent={x:0,y:0},when=0
- const timer=setInterval(()=>{
+ const flush=()=>{
+ if(ws!==sock.current)return
  if(last.current.phase!=='play'||!last.current.alive)return
  const v=move.current,now=performance.now()
+ if(now-when<34)return
  if(v.x===sent.x&&v.y===sent.y&&now-when<480)return
  send(v);sent=v;when=now
- },40)
+ }
+ flushMotion.current=flush
+ const timer=setInterval(flush,35)
  ws.onclose=()=>{stop();queue(false);clearInterval(timer);soundtrack.current?.reset();B(false);G(null);E(reason);last.current={};J(null)}
  ws.onmessage=e=>{
  const s=JSON.parse(e.data)
@@ -190,7 +199,7 @@ export default function Boom(){
  pad.current?.style.removeProperty("transform")
  mouse.current=null
  if(ring.current)ring.current.hidden=true
- steering.current=null;pad.current?.style.removeProperty("--dx");pad.current?.style.removeProperty("--dy");move.current={x:0,y:0};J(null)}
+ steering.current=null;pad.current?.style.removeProperty("--dx");pad.current?.style.removeProperty("--dy");move.current={x:0,y:0};flushMotion.current();J(null)}
  useEffect(()=>{
  function reset(){cameraDrag.current=null;stop()}
  window.addEventListener('blur',reset)
@@ -202,7 +211,7 @@ export default function Boom(){
  if(!play||flat){yaw.current=0;return}
  let closed=false,release:(()=>void)|undefined
  loadTown().then(mod=>{
- if(!closed)release=mod.mount(canvas.current,overlay.current,last,me,yaw,manual)
+ if(!closed)release=mod.mount(canvas.current,overlay.current,last,me,yaw,manual,touchMode)
  }).catch(()=>{if(!closed)Flat(true)})
  return()=>{closed=true;release?.();cameraDrag.current=null}
  },[play,flat])
@@ -271,6 +280,7 @@ export default function Boom(){
  {!flat?<div className="townView">
  <canvas ref={canvas} onContextMenu={e=>e.preventDefault()} onPointerDown={e=>{
  e.currentTarget.setPointerCapture(e.pointerId)
+ touchMode.current=e.pointerType==='touch'
  if(e.pointerType==='mouse'&&e.button===0){
  if(g.alive)drive(e,true)
  }else if(e.pointerType==='touch'&&g.alive&&e.clientX<innerWidth*.5&&!thumb.current){
@@ -308,7 +318,8 @@ export default function Boom(){
  <div className="bPad" aria-label="عصا التحكم" ref={pad}
  onPointerDown={e=>{
  e.currentTarget.setPointerCapture(e.pointerId)
- if(!flat&&e.pointerType==='touch')startThumb(e,true)
+ touchMode.current=e.pointerType==='touch'
+ if(!flat&&touchMode.current)startThumb(e,true)
  else steer(e)
  }}
  onPointerMove={e=>{
