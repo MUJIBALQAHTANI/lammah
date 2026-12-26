@@ -1,0 +1,31 @@
+{
+  "lang": "ar",
+  "dir": "rtl",
+  "name": "عرش التحدّي | ألعاب معجب",
+  "short_name": "عرش التحدّي",
+  "start_url": "/lammah/",
+  "scope": "/lammah/",
+  "display": "standalone",
+  "background_color": "#120b31",
+  "theme_color": "#120b31",
+  "icons": [
+    {
+      "src": "/lammah/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/lammah/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/lammah/maskable.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

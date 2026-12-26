@@ -1,0 +1,300 @@
+import { useState, useEffect } from 'react'
+import { words, byCat, titles, levels, letterWord, type Word } from './catalog'
+import { build, forms, mix, illustrated } from './questions'
+import { review, mastered, badges, stages } from './stats'
+import { teach, call, hush, fx } from './audio'
+import { Owl, Icon, Art, Board, Worlds } from './Board'
+export function Achievements({ stats: s, go }: any) {
+  const level = Math.min(7, Math.floor(s.stars / 25))
+  return (
+    <div className="panel">
+      <Owl pose={7} />
+      <h1>{stages[level]}</h1>
+      <p>
+        ★ {s.stars} نجمة · {s.stars * 10} خبرة · {s.wins} كأس
+      </p>
+      <progress value={level === 7 ? 25 : s.stars % 25} max={25} />
+      <p>
+        {mastered(s).length} كلمة متقنة · {Object.keys(s.lessons).length} درس · أفضل نتيجة{' '}
+        {Math.max(0, ...(Object.values(s.best) as number[]))}
+      </p>
+      <div className="worlds badges">
+        {badges.map((name, i) => (
+          <button disabled key={i} style={{ opacity: s.badges.includes(i) ? 1 : 0.48 }}>
+            <Icon n={s.badges.includes(i) ? [14, 0, 1, 19, 8, 22, 17, 4, 20, 18, 11, 13, 24, 9, 0][i] : 23} />
+            {name}
+          </button>
+        ))}
+      </div>
+      <button className="gold" onClick={() => go('learn')}>
+        تعلّم معي
+      </button>
+    </div>
+  )
+}
+export function Learn({ stats, log, go, race, initial, choose }: any) {
+  const [cat, C] = useState(initial),
+    [index, I] = useState(-1),
+    [pool, P] = useState<Word[]>([]),
+    [quiz, Q] = useState<any>(),
+    [fb, F] = useState<any>(),
+    [level, L] = useState(Number(localStorage.genLevel) || 0)
+  const group: Word[] =
+    cat === -2
+      ? review(stats)
+      : cat === -3
+        ? words.filter((w) => stats.favorite[w.id])
+        : cat === -4
+          ? words.filter((w) => stats.seen[w.id])
+          : byCat[cat] || []
+  const w = pool[index]
+  const sections = Math.max(1, Math.ceil(group.length / 10))
+  const lesson = (a: Word[], i: number) => {
+    P(a)
+    I(i)
+    Q(null)
+    F(null)
+  }
+  function visit(i: number) {
+    if (i >= 22) {
+      choose(i)
+      return
+    }
+    C(i)
+    I(-1)
+    Q(null)
+    hush()
+    if (i >= 0) call('اختر بطاقة من عالم ' + titles[i])
+  }
+  useEffect(() => {
+    if (!w || quiz) return
+    teach(w.say)
+    log({ id: crypto.randomUUID(), word: w.id })
+  }, [w, !!quiz])
+  function question(a: Word[], i = 0, right = 0, l = level) {
+    const target = a[i % a.length]
+    let fs = forms(target).filter((f) => !['true', 'yes', 'sentence'].includes(f))
+    if (illustrated(target))
+      fs = ['label', 'listen', 'match', ...(fs.includes('gap') ? ['gap', 'first'] : []), 'picture']
+    const step = (i + (stats.known[target.id] || 0) + (stats.tried?.[target.id] || 0)) % fs.length
+    Q({ pool: a, i, right, l, id: crypto.randomUUID(), task: build(target, fs[step], l) })
+    F(null)
+  }
+  function answer(pick: number[]) {
+    const task = quiz.task
+    const ok = pick.every((j, i) => task.key[i] === j)
+    const f = {
+      word: task.word.id,
+      key: task.key,
+      ok,
+      pick,
+      id: quiz.id,
+      form: task.form,
+      explain: task.explain,
+    }
+    F(f)
+    log(f)
+    hush()
+    teach(task.word.say)
+    fx(ok ? 'bell' : 'pick')
+  }
+  function advance() {
+    const right = quiz.right + Number(fb.ok)
+    if (quiz.i === 4) {
+      Q({ ...quiz, done: true, right })
+      F(null)
+      const lessonKey =
+        cat >= 0
+          ? quiz.pool
+              .map((a: Word) => a.id)
+              .sort()
+              .join('+')
+          : undefined
+      if (lessonKey && quiz.pool.length <= 10 && quiz.pool.every((v: Word) => stats.seen[v.id]))
+        log({ starLesson: lessonKey, id: 'lesson' + lessonKey })
+      call('أحسنت، أكملت التدريب')
+      fx('win')
+    } else question(quiz.pool, quiz.i + 1, right, Math.max(0, Math.min(3, quiz.l + (fb.ok ? 1 : -1))))
+  }
+  if (quiz)
+    return (
+      <div className="panel">
+        <button
+          className="minor"
+          onClick={() => {
+            Q(null)
+            F(null)
+          }}
+        >
+          رجوع للدرس
+        </button>
+        {quiz.done ? (
+          <>
+            <Owl pose={7} />
+            <h1>أكملت التدريب!</h1>
+            <p>أصبت في {quiz.right} من ٥</p>
+            <button className="gold" onClick={() => visit(-1)}>
+              اختر مغامرتك
+            </button>
+          </>
+        ) : (
+          <>
+            <p>
+              {levels[quiz.l]} · <bdi dir="ltr">{quiz.i + 1} / 5</bdi>
+            </p>
+            <Board
+              key={quiz.id}
+              free
+              card={quiz.task.card}
+              feedback={fb}
+              token={quiz.id}
+              attempt={quiz.id}
+              onPick={answer}
+            />
+            {fb ? (
+              <div className="row">
+                {!fb.ok && (
+                  <button
+                    onClick={() => {
+                      Q({ ...quiz, id: crypto.randomUUID() })
+                      F(null)
+                    }}
+                  >
+                    أعيد المحاولة
+                  </button>
+                )}
+                <button className="gold" onClick={advance}>
+                  التالي
+                </button>
+              </div>
+            ) : (
+              <button onClick={() => teach(quiz.task.word.say, true)}>تلميح صوتي</button>
+            )}
+          </>
+        )}
+      </div>
+    )
+  if (w)
+    return (
+      <div className="panel study">
+        <button className="minor" onClick={() => I(-1)}>
+          كل البطاقات
+        </button>
+        <h3>
+          {titles[w.cat]} ·{' '}
+          <bdi dir="ltr">
+            {index + 1} / {pool.length}
+          </bdi>
+        </h3>
+        <progress value={index + 1} max={pool.length} />
+        <button className="poster" onClick={() => teach(w.say)}>
+          <Art code={w.art} />
+          {w.cat === 3 && <Art code={letterWord(w).art} />}
+        </button>
+        <h1 dir="ltr">
+          {w.en}
+          {w.cat === 3 ? ' · ' + w.en.toLowerCase() : ''}
+        </h1>
+        <h2>{w.ar}</h2>
+        <button className="phrase" onClick={() => teach(w.id, false, true)}>
+          <bdi dir="ltr">{w.example}</bdi>
+          <small>{w.meaning}</small>◖))
+        </button>
+        {w.cat === 3 && (
+          <button onClick={() => teach(letterWord(w).say)}>اسمع الحرف في كلمة {letterWord(w).en}</button>
+        )}
+        {w.cat === 3 && w.en === 'X' && <button onClick={() => teach('box')}>صوت كْس في نهاية Box</button>}
+        <div className="row">
+          <button onClick={() => teach(w.say)}>اسمع مرة ثانية</button>
+          <button onClick={() => teach(w.say, true)}>ببطء</button>
+          <button onClick={() => log({ id: crypto.randomUUID(), word: w.id, favorite: true })}>
+            {stats.favorite[w.id] ? '★ مفضلة' : '☆ أضف'}
+          </button>
+        </div>
+        <div className="row">
+          <button disabled={!index} onClick={() => I(index - 1)}>
+            السابق
+          </button>
+          <button
+            className="gold"
+            onClick={() => (index === pool.length - 1 ? question(mix(pool)) : I(index + 1))}
+          >
+            {index === pool.length - 1 ? 'اختبار الدرس' : 'التالي'}
+          </button>
+          <button onClick={() => question([w, ...mix(pool.filter((q) => q !== w))])}>جرّب بنفسك</button>
+        </div>
+      </div>
+    )
+  if (cat !== -1)
+    return (
+      <div className="panel">
+        <button className="minor" onClick={() => visit(-1)}>
+          كل العوالم
+        </button>
+        <h1>
+          {titles[cat] || ({ '-2': 'كلماتي التي أراجعها', '-3': 'المفضلة', '-4': 'ما تعلّمته' } as any)[cat]}
+        </h1>
+        {!group.length ? (
+          <p>ما عندك بطاقات هنا الآن. اختر عالمًا جديدًا!</p>
+        ) : (
+          <>
+            <button className="gold" onClick={() => question(cat === -2 ? group.slice(0, 5) : mix(group))}>
+              اختبرني في هذه الكلمات
+            </button>
+            {Array.from({ length: sections }, (_, k) => {
+              const part = group.slice(
+                Math.floor((group.length * k) / sections),
+                Math.floor((group.length * (k + 1)) / sections),
+              )
+              return (
+                <section key={k}>
+                  <button className="lessonTitle" onClick={() => lesson(part, 0)}>
+                    درس {k + 1}　·　{part.filter((w) => stats.seen[w.id]).length} من {part.length}　◀
+                  </button>
+                  <div className="worlds">
+                    {part.map((v, i) => (
+                      <button key={v.id} onClick={() => lesson(part, i)}>
+                        <span>
+                          <Art code={v.art} />
+                        </span>
+                        <bdi>{v.en}</bdi>
+                        {cat === -2 && <small>{stats.due[v.id] <= Date.now() ? 'راجع الآن' : 'لاحقًا'}</small>}
+                      </button>
+                    ))}
+                  </div>
+                </section>
+              )
+            })}
+          </>
+        )}
+      </div>
+    )
+  return (
+    <div className="panel">
+      <Owl pose={8} />
+      <h1>خريطة التعلّم</h1>
+      <div className="row">
+        <button onClick={() => visit(-2)}>كلماتي التي أراجعها · {review(stats).length}</button>
+        <button onClick={() => visit(-3)}>★ المفضلة</button>
+      </div>
+      <button className="gold" onClick={() => visit(-4)}>
+        اختبرني في الكلمات التي تعلّمتها
+      </button>
+      <h3>اختر مستوى البداية</h3>
+      <select
+        value={level}
+        onChange={(e) => {
+          L(+e.target.value)
+          localStorage.genLevel = e.target.value
+        }}
+      >
+        {levels.map((l, i) => (
+          <option key={l} value={i}>
+            {l}
+          </option>
+        ))}
+      </select>
+      <Worlds stats={stats} select={visit} />
+    </div>
+  )
+}

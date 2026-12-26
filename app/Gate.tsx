@@ -5,9 +5,11 @@ import './gate.css'
 const games=[
  {id:'duel',name:'حجرة ورقة مقص',notes:[392,523,784]},
  {id:'worms',name:'ساحة التنين',notes:[247,370,494,740]},
- {id:'boom',name:'قنبلة الغدر',notes:[196,294,392,784]}
+ {id:'boom',name:'قنبلة الغدر',notes:[196,294,392,784]},
+ {id:"genius",name:"سباق العباقرة",notes:[523,659,784,1047]}
 ]
 export default function Gate(){
+ const guide=useRef<HTMLDialogElement>(null)
  const [mute,setMute]=useState(()=>localStorage.gateMute==='1')
  const [chosen,choose]=useState('')
  const audio=useRef<AudioContext|null>(null)
@@ -61,7 +63,7 @@ export default function Gate(){
    localStorage.gateMute=mute?'0':'1';setMute(!mute)
   }}><svg width="24" height="24" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2" strokeLinecap="round" fill="none"><path d="M3 9h4l5-4v14l-5-4H3Z" fill="currentColor"/>{mute?<path d="m16 10 5 5m0-5-5 5"/>:<path d="M16 9q3 3 0 6M19 5q6 7 0 14"/>}</svg></button>
   <div className="gateLogo">
-   <svg viewBox="0 0 100 54" aria-hidden="true"><defs><linearGradient id="metal" x2="0" y2="1"><stop stopColor="#fffac8"/><stop offset="1" stopColor="#f5981b"/></linearGradient></defs><path fill="url(#metal)" d="m7 12 26 14L50 2l17 24 26-14-11 30H18ZM19 46h62v5H19Z"/><path fill="#7c38cd" d="m50 16 8 12-8 10-8-10Z"/></svg>
+   <img src="/lammah/icon-192.png" alt="" />
    <h1>عرش التحدّي</h1>
    <div>اختر لعبتك</div>
   </div>
@@ -84,10 +86,15 @@ export default function Gate(){
     }
     window.setTimeout(enter,mute?100:380)
    }}>
-    <div className="gateArt"/>
+    <div className="gateArt" style={{backgroundImage:'url(/lammah/g/'+(g.id==='genius'?'owl':g.id)+'.webp)'}}/>{g.id==='genius'&&<i className="newG">جديدة</i>}
     <div className="gateCaption"><span>{g.name}</span><b aria-hidden="true">◀</b></div>
    </a>)}
   </nav>
-  <div className="signature"><BoomHelp home/><span>✦　 ألعاب معجب 　✦</span></div>
+  <div className="signature"><button className="bGuide" onClick={()=>guide.current?.showModal()}>كيف ألعب؟</button>
+  <dialog className="bGuideBox" ref={guide}><button className="guideClose" onClick={()=>guide.current?.close()}>×</button><h2>دليل التحدّيات</h2>
+  <h3>حجرة ورقة مقص</h3><p>سجّل اسمك واختر حركة قبل نهاية العشر ثواني. الورقة تغطّي الحجر، والحجر يكسر المقص، والمقص يقص الورقة.</p>
+  <h3>ساحة التنين</h3><p>وجّه تنينك نحو الطعام وابتعد عن الحدود وأجسام التنانين. السرعة تستهلك نقاطك. إذا أقصيت تنينًا اجمع جواهره البنفسجية.</p>
+  <BoomHelp home/>
+  <h3>سباق العباقرة</h3><p>ابدأ بدرس مصوّر، أو اختر تحديًا. اسمع واضغط الإجابة وتابع سباقك نحو التاج.</p></dialog><span>✦　 ألعاب معجب 　✦</span></div>
  </div>
 }

@@ -47,19 +47,6 @@
 @media(prefers-reduced-motion:reduce){.throne *{animation:none!important;transition:none!important}}
 
 .gate-boom{--light:#ff8263;--aura:#ff264b}
-.gate-boom .gateArt{background-image:url(/lammah/boom.jpg);background-position:left}
-.gameGates{gap:min(3vw,38px)}
-.gameGates .gate{width:min(28vw,49svh,404px)}
-.gameGates .gateCaption{font-size:min(2.85vw,4.9svh,41px)}
-@media(orientation:portrait){
-.gameGates{display:grid;grid-template-columns:repeat(2,auto);gap:min(4vw,3svh)}
-.gameGates .gate{width:min(44vw,29svh)}
-.gameGates .gateCaption{font-size:min(4.5vw,3svh)}
-.gameGates .gate-boom{grid-column:span 2;width:100%;aspect-ratio:2.1}
-.gate-boom .gateArt{width:52%;right:auto;left:0;mask-image:linear-gradient(to right,black 80%,transparent)}
-.gate-boom{background:radial-gradient(ellipse at left,#ff672b,#410d37 70%)}
-.gameGates .gate-boom .gateCaption{right:0;left:auto;width:51%;height:100%;flex-direction:column;justify-content:center;gap:9%;background:none;padding:0;font-size:min(6vw,4svh)}
-}
 .signature{display:flex;align-items:center;justify-content:center;gap:14px;flex-wrap:wrap}
 .bGuide,.boom .bGuide{font:bold 15px Arial;background:#231635ed;color:#ffe4aa;border:1px solid #eead6188;border-radius:16px;padding:10px 16px;cursor:pointer}
 .bGuideBox{position:fixed;inset:0;width:min(92vw,510px);max-height:88dvh;overflow:auto;margin:auto;border:1px solid #ffcd79;border-radius:26px;padding:24px;color:white;background:linear-gradient(145deg,#421a41,#120c29 55%);text-align:right;box-shadow:0 12px 70px #040113aa;font:16px/1.55 Arial}
@@ -69,3 +56,32 @@
 .bGuideBox a,.bGuideBox button{display:block;background:#ffc46a;color:#250b21;border:0;border-radius:14px;padding:10px;text-align:center;font:bold 17px Arial;cursor:pointer;text-decoration:none}
 .bGuideBox .guideClose{float:left;width:42px;font-size:22px;background:#ffffff19;color:white}
 @media(max-height:550px),(max-width:420px){.signature span{display:none}.signature{margin:0}.signature .bGuide{padding:7px 12px;font-size:13px}}
+
+.throne{gap:clamp(12px,2.2svh,24px);padding-block:max(12px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-bottom))}
+.gateLogo img{display:block;margin:-1.4vh auto -1vh;width:min(20vw,10svh,106px);mask-image:radial-gradient(ellipse,black 48%,transparent 73%);mix-blend-mode:screen}
+.gateLogo h1{font-size:min(15vw,8.7svh,105px)}
+.gateLogo div{font:normal clamp(15px,2.15svh,24px) Lalezar}
+.gameGates{display:grid;grid-template-columns:repeat(2,1fr);gap:clamp(14px,2.5svh,25px) min(4vw,30px)}
+.gameGates .gate{width:min(44vw,30svh,380px);aspect-ratio:1/1.045;border-width:2px;border-radius:12%}
+.gate-genius{--light:#7fccff;--aura:#4865ff}
+.gateArt{background-size:cover;background-position:center}
+.gameGates .gateCaption{font-size:min(4.8vw,3.45svh,39px);padding:20% 5% 4%;background:linear-gradient(transparent,#0a0624ec 66%)}
+.gateCaption b{width:1.8em}
+.gate-genius b{background:#ffda69}
+.gate-duel:hover .gateArt{transform:rotate(3deg) scale(1.09)}
+.gate-worms:hover .gateArt{transform:scale(1.11) translateX(2%)}
+.gate-genius:hover .gateArt{transform:scale(1.07) rotate(-3deg)}
+.gate-boom:hover .gateArt{filter:saturate(1.6);transform:scale(1.13)}
+.newG{position:absolute;right:4%;top:5%;border:1px solid #fff9a2;background:linear-gradient(#fff387,#ffbd31);border-radius:30px;color:#381240;font:normal min(3.6vw,2.25svh) Lalezar;padding:0 7%;box-shadow:0 2px 9px #36166388;animation:badgeGlow 2s ease-in-out infinite}
+@keyframes badgeGlow{50%{transform:rotate(5deg) scale(1.06)}}
+.signature span{display:inline;color:#dfcffd}.signature .bGuide{min-height:36px}
+.signature dialog p{font:16px/1.6 Arial;color:#dfd9ff}.signature dialog h3{color:#ffcf75;margin-bottom:4px}
+@media(min-aspect-ratio:6/5){
+.gameGates{grid-template-columns:repeat(4,1fr);gap:min(1.8vw,22px)}
+.gameGates .gate{width:min(22vw,48svh,382px);aspect-ratio:1/1.1}
+.gameGates .gateCaption{font-size:min(2.36vw,5svh,40px)}
+.gateLogo h1{font-size:min(9vw,13svh)}
+.gateLogo img{width:min(14svh,136px)}
+.throne{gap:3svh}
+}
+@media(max-height:480px){.throne{gap:1.8svh}.signature{margin:0}.gateLogo img{width:10svh}.gateSound{min-height:36px;height:36px;width:36px}}

@@ -1,0 +1,319 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { buildSync } from 'esbuild'
+import { createRequire } from 'node:module'
+import { mkdtempSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+const out = join(mkdtempSync(join(tmpdir(), 'race-')), 'race.cjs')
+buildSync({ entryPoints: ['geniusServer.ts'], outfile: out, bundle: true, platform: 'node' })
+const { Race, compare } = createRequire(import.meta.url)(out)
+function lobby(n) {
+  const room = new Race()
+  const players = Array.from({ length: n }, (_, i) => {
+    const p = {
+      room,
+      id: 'p' + i,
+      name: 'Player' + i,
+      pic: i,
+      ws: {
+        readyState: 1,
+        bufferedAmount: 0,
+        send(x) {
+          this.last = JSON.parse(x)
+        },
+      },
+    }
+    room.members.push(p)
+    room.seat(p)
+    p.ready = true
+    return p
+  })
+  return { room, players }
+}
+function start(room, t = 1000) {
+  room.command(room.leader(), { op: 'start' }, t)
+  assert.equal(room.phase, 'load')
+  for (const p of room.seats) room.command(p, { op: 'loaded', round: room.round }, t + 20)
+  room.advance(t + 100)
+  assert.equal(room.phase, 'count')
+  room.advance(room.start)
+  assert.equal(room.phase, 'play')
+  room.broadcast(room.start)
+}
+function attempt(room, p, ok = true) {
+  const q = room.task(p)
+  return {
+    op: 'answer',
+    round: room.round,
+    token: p.progress.token,
+    pick: ok ? q.key : [(q.key[0] + 1) % q.card.options.length],
+  }
+}
+for (let n = 1; n <= 4; n++)
+  test('synchronised countdown, score and expiry at ' + n + ' seats', () => {
+    const { room, players } = lobby(n)
+    start(room)
+    assert.equal(room.end - room.start, 60000)
+    for (const p of players) {
+      const q = p.ws.last.card
+      assert.deepEqual(q, players[0].ws.last.card)
+      assert(!q.key && !q.word)
+      const msg = attempt(room, p)
+      room.command(p, msg, room.start + 1)
+      room.command(p, msg, room.start + 2)
+      assert.equal(p.progress.right, 1)
+    }
+    room.command(players[0], attempt(room, players[0]), room.end)
+    assert.equal(room.phase, 'result')
+    assert.ok(room.results.every((r) => r.place === 1 && r.right === 1))
+  })
+test('two spectators, denied forged answer, seat rotation and replay', () => {
+  const { room, players: p } = lobby(6)
+  assert.equal(room.seats.length, 4)
+  start(room)
+  for (const spectator of p.slice(4)) {
+    const s = spectator.ws.last
+    assert(!s.token && !s.card && !s.feedback)
+    room.command(spectator, attempt(room, p[0]), room.start + 10)
+    assert(!spectator.progress)
+  }
+  assert.equal(p[0].progress.right, 0)
+  const previous = room.round
+  room.advance(room.end)
+  room.advance(room.due)
+  assert.deepEqual(
+    room.seats.map((x) => x.id),
+    ['p2', 'p3', 'p4', 'p5'],
+  )
+  room.seats.forEach((m) => (m.ready = true))
+  start(room, 100000)
+  assert.notEqual(room.round, previous)
+  room.command(p[2], { ...attempt(room, p[2]), round: previous }, room.start + 10)
+  assert.equal(p[2].progress.right, 0)
+})
+test('leader privileges, no late seats, timeout for missing resources', () => {
+  const { room, players: p } = lobby(2)
+  room.command(p[1], { op: 'settings', config: { ...room.config, level: 3 } }, 50)
+  assert.equal(room.config.level, 1)
+  room.command(p[0], { op: 'start' }, 100)
+  room.advance(13000)
+  assert.equal(room.phase, 'lobby')
+  p[0].ws = null
+  assert.equal(room.leader(), p[1])
+  room.remove(p[0])
+  start(room, 14000)
+  room.seat(p[0])
+  assert.equal(room.seats.length, 1)
+})
+test('correction lock, stale token and input validation', () => {
+  const {
+    room,
+    players: [p],
+  } = lobby(1)
+  start(room)
+  const t = room.start
+  room.command(p, { ...attempt(room, p), pick: [-1], right: 1000 }, t)
+  assert.equal(p.progress.index, 0)
+  const miss = attempt(room, p, false)
+  room.command(p, miss, t + 1)
+  assert.equal(p.progress.wrong, 1)
+  room.command(p, attempt(room, p), t + 1299)
+  assert.equal(p.progress.right, 0)
+  room.command(p, miss, t + 1600)
+  assert.equal(p.progress.wrong, 1)
+  room.command(p, attempt(room, p), t + 1700)
+  assert.equal(p.progress.right, 1)
+})
+test('race finish and private memory board', () => {
+  for (const mode of [0, 2, 3, 4, 5]) {
+    const {
+      room,
+      players: [p],
+    } = lobby(1)
+    room.config.mode = mode
+    room.config.count = mode === 2 ? 10 : 5
+    start(room)
+    let t = room.start
+    if (mode === 3) {
+      assert(room.tiles.length && p.ws.last.card.options.every((x) => !Object.keys(x).length))
+      for (let i = 0; i < room.tiles.length; i++) {
+        if (p.progress.pairs.includes(i)) continue
+        const other = room.tiles.findIndex((a, j) => a.id === room.tiles[i].id && i !== j)
+        for (const flip of [i, other]) {
+          const message = { op: 'answer', round: room.round, token: p.progress.token, flip }
+          room.command(p, message, t)
+          room.command(p, message, t)
+        }
+        t += 1500
+      }
+      assert.equal(p.progress.moves, room.tiles.length / 2)
+    } else {
+      for (let i = 0; i < room.config.count; i++) {
+        room.command(p, attempt(room, p), t)
+        t += 2000
+      }
+      if (mode === 5) {
+        assert.equal(room.end, 0)
+        room.command(p, { op: 'finish' }, t)
+      }
+      if (mode === 4) room.advance(room.end)
+    }
+    assert.equal(room.phase, 'result')
+    assert.equal(room.results[0].wrong, 0)
+  }
+})
+test('tie order for time, accuracy and memory', () => {
+  const a = { right: 3, wrong: 0, last: 10, finish: 20, moves: 6 }
+  assert(compare(a, { ...a, last: 5, wrong: 1 }, 1) < 0)
+  assert(compare(a, { ...a, last: 11 }, 1) < 0)
+  assert(compare(a, { ...a, finish: 19 }, 2) > 0)
+  assert(compare(a, { ...a, moves: 7, finish: 14 }, 3) < 0)
+  assert.equal(compare(a, { ...a }, 3), 0)
+})
+
+test('every spectator can leave results, last active seat cannot block new registrations', () => {
+  const {
+    room,
+    players: [p],
+  } = lobby(1)
+  start(room)
+  room.advance(room.end)
+  room.remove(p)
+  assert.equal(room.phase, 'lobby')
+  const next = { ...p, id: 'next', progress: undefined, seat: false }
+  room.seat(next)
+  assert.equal(room.leader(), next)
+})
+test('review schedule, badges, streaks and once-only credits stay private per profile', () => {
+  const target = join(mkdtempSync(join(tmpdir(), 'genius-stats-')), 'progress.cjs')
+  buildSync({ entryPoints: ['genius/stats.ts'], outfile: target, bundle: true, platform: 'node' })
+  const store = new Map(),
+    awards = []
+  globalThis.localStorage = { getItem: (k) => store.get(k), setItem: (k, v) => store.set(k, v) }
+  globalThis.window = { dispatchEvent: (e) => awards.push(e.detail) }
+  globalThis.document = { hidden: true, addEventListener: () => {} }
+  const { read, record, mastered, review } = createRequire(import.meta.url)(target)
+  const word = '1-apple'
+  record('one', { id: 'mistake', word, ok: false })
+  assert.equal(review(read('one'))[0].id, word)
+  for (let i = 0; i < 10; i++) {
+    const ev = { id: 'attempt' + i, ok: true, word, form: 'listen' }
+    record('one', ev)
+    record('one', ev)
+    if (i === 0) assert(read('one').due[word] > Date.now())
+  }
+  for (let i = 0; i < 2; i++) {
+    record('one', { id: 'completed', starLesson: 'fruit' })
+    record('one', { id: 'round', result: { place: 1, right: 8, wrong: 0 }, rivals: 3, code: 'solo' })
+  }
+  const stats = read('one')
+  assert.equal(stats.stars, 15)
+  assert.equal(stats.wins, 1)
+  assert.equal(stats.max, 10)
+  assert.equal(mastered(stats).length, 1)
+  assert.equal(review(stats).length, 0)
+  assert(awards.length >= 5)
+  assert.equal(awards.length, new Set(awards).size)
+  assert.equal(read('two').stars, 0)
+})
+test('mistake in free training retries the same card and incurs no penalty', () => {
+  const {
+    room,
+    players: [p],
+  } = lobby(1)
+  room.config.mode = 5
+  start(room)
+  const question = room.task(p)
+  room.command(p, attempt(room, p, false), room.start + 1)
+  assert(!p.progress.feedback.ok)
+  assert.equal(p.progress.wrong, 0)
+  room.advance(room.start + 2500)
+  assert.equal(room.task(p), question)
+  assert.equal(room.end, 0)
+})
+
+test('voice priority, replay, mute, Gulf greeting, name recordings and private fallback', async () => {
+  const target = join(mkdtempSync(join(tmpdir(), 'genius-audio-')), 'sound.cjs')
+  buildSync({ entryPoints: ['genius/audio.ts'], outfile: target, bundle: true, platform: 'node' })
+  const requests = [],
+    heard = [],
+    spoken = []
+  const next = () => new Promise((r) => setImmediate(r))
+  globalThis.localStorage = {}
+  globalThis.document = { hidden: false, addEventListener() {} }
+  globalThis.window = {
+    speechSynthesis: {
+      getVoices: () => [{ lang: 'ar-SA', localService: false }],
+      speak(u) {
+        spoken.push(u.text)
+        u.onend?.()
+      },
+      cancel() {},
+    },
+  }
+  globalThis.SpeechSynthesisUtterance = class {
+    constructor(text) {
+      this.text = text
+    }
+  }
+  globalThis.AudioContext = class {
+    state = 'running'
+    decodeAudioData(key) {
+      return key
+    }
+    createBufferSource() {
+      return {
+        connect() {},
+        stop() {},
+        playbackRate: {},
+        start() {
+          heard.push(this.buffer)
+        },
+      }
+    }
+  }
+  globalThis.fetch = async (key) => {
+    requests.push(key)
+    return { ok: true, arrayBuffer: () => key }
+  }
+  const audio = createRequire(import.meta.url)(target)
+  audio.unlock()
+  audio.call('أهلًا يا عبقري، مستعدّ للتحدّي؟')
+  await next()
+  assert(heard.includes('/lammah/fx/welcome.mp3'))
+  audio.hush()
+  for (const [name, ref] of [
+    ['معجب', 'moajeb'],
+    ['نايف', 'naif'],
+    ['ريان', 'rayan'],
+  ]) {
+    for (const kind of ['win', 'up']) {
+      audio.call('مبروك', name, kind)
+      await next()
+      assert.equal(heard.at(-1), '/lammah/fx/' + (kind === 'up' ? 'up' : '') + ref + '.wav')
+    }
+  }
+  audio.hush()
+  audio.call('مبروك', 'بدر', 'win')
+  await next()
+  assert(!spoken.includes('بدر'))
+  assert(!requests.some((x) => x.includes('بدر')))
+  audio.prompt({ title: 'اسمع', voice: 'apple', stem: {} })
+  audio.call('مبروك', 'ريان', 'win')
+  await next()
+  assert.equal(heard.at(-1), '/lammah/g/en/apple.mp3')
+  audio.teach('apple', true)
+  await next()
+  assert.equal(requests.filter((x) => x.endsWith('/apple.mp3')).length, 1)
+  assert.equal(heard.filter((x) => x.endsWith('/apple.mp3')).length, 2)
+  audio.change(0)
+  audio.teach('orange')
+  await next()
+  assert(!requests.some((x) => x.endsWith('/orange.mp3')))
+  audio.change(0)
+  audio.teach('orange')
+  await next()
+  assert.equal(heard.at(-1), '/lammah/g/en/orange.mp3')
+  audio.hush()
+})
