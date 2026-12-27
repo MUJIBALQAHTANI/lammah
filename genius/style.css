@@ -1278,3 +1278,38 @@ select {
   box-shadow: 0 0 15px #ffbc4777;
   animation: float 2.2s ease-in-out infinite;
 }
+
+nav .speaker {
+  position: relative;
+}
+nav .speaker b {
+  position: absolute;
+  inset: -2px auto auto -4px;
+  width: 20px;
+  height: 20px;
+  font: bold 16px/20px Arial;
+  border-radius: 50%;
+  color: #271747;
+  background: #ffcf60;
+}
+button.stem {
+  background-image: none;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  border: 2px solid transparent;
+}
+.stem .listenText {
+  font-size: 15px;
+  color: #3d2e83;
+  line-height: 1.4;
+}
+button.stem.mutedVoice {
+  border-color: #ffd76d;
+  box-shadow: 0 3px #cd9237;
+}
+.mutedVoice .listenText {
+  padding: 5px 10px;
+  border-radius: 12px;
+  background: #ffdc72;
+  color: #301e50;
+}

@@ -316,4 +316,58 @@ test('voice priority, replay, mute, Gulf greeting, name recordings and private f
   await next()
   assert.equal(heard.at(-1), '/lammah/g/en/orange.mp3')
   audio.hush()
+  // Saved state from the iPhone report: master on, speech off.
+  audio.change(1)
+  audio.change(3)
+  const blue = { title: 'اسمع واختر الصورة', voice: 'dark-blue', stem: {} }
+  audio.prompt(blue)
+  await next()
+  assert(!heard.some((x) => x.endsWith('dark-blue.mp3')))
+  assert.equal(audio.playLabel('replay'), 'تشغيل النطق')
+  audio.enableNarration()
+  audio.prompt(blue)
+  await next()
+  assert.equal(heard.at(-1), '/lammah/g/en/dark-blue.mp3')
+  assert.deepEqual(JSON.parse(localStorage.geniusSound), [false, true, true, false, true])
+  audio.change(0)
+  const before = heard.length
+  audio.prompt(blue)
+  await next()
+  assert.equal(heard.length, before)
+  audio.replayWord('dark-blue')
+  await next()
+  assert.equal(heard.length, before + 1)
+  audio.hush()
+})
+
+test('suspended audio context uses native clip inside tap and cancels on mute', async () => {
+  const target = join(mkdtempSync(join(tmpdir(), 'genius-tap-')), 'sound.cjs')
+  buildSync({ entryPoints: ['genius/audio.ts'], outfile: target, bundle: true, platform: 'node' })
+  globalThis.localStorage = { geniusSound: '[false,false,true,false,false]' }
+  globalThis.document = { hidden: false, addEventListener() {} }
+  globalThis.window = {}
+  globalThis.AudioContext = class {
+    state = 'suspended'
+    resume() {
+      return Promise.resolve()
+    }
+  }
+  const played = []
+  globalThis.Audio = class {
+    constructor(src) {
+      this.src = src
+    }
+    play() {
+      played.push(this.src)
+      return Promise.resolve()
+    }
+    pause() {
+      played.push('paused')
+    }
+  }
+  const audio = createRequire(import.meta.url)(target)
+  audio.replayWord('dark-blue')
+  assert.deepEqual(played, ['/lammah/g/en/dark-blue.mp3'])
+  audio.change(0)
+  assert.equal(played.at(-1), 'paused')
 })

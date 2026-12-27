@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react'
 import { words, byCat, titles, levels, letterWord, type Word } from './catalog'
 import { build, forms, mix, illustrated } from './questions'
 import { review, mastered, badges, stages } from './stats'
-import { teach, call, hush, fx } from './audio'
+import { teach, call, hush, fx, replayWord, playLabel } from './audio'
 import { Owl, Icon, Art, Board, Worlds } from './Board'
 export function Achievements({ stats: s, go }: any) {
   const level = Math.min(7, Math.floor(s.stars / 25))
@@ -168,7 +168,7 @@ export function Learn({ stats, log, go, race, initial, choose }: any) {
                 </button>
               </div>
             ) : (
-              <button onClick={() => teach(quiz.task.word.say, true)}>تلميح صوتي</button>
+              <button onClick={() => replayWord(quiz.task.word.say, true)}>تلميح صوتي</button>
             )}
           </>
         )}
@@ -187,7 +187,7 @@ export function Learn({ stats, log, go, race, initial, choose }: any) {
           </bdi>
         </h3>
         <progress value={index + 1} max={pool.length} />
-        <button className="poster" onClick={() => teach(w.say)}>
+        <button className="poster" onClick={() => replayWord(w.say)}>
           <Art code={w.art} />
           {w.cat === 3 && <Art code={letterWord(w).art} />}
         </button>
@@ -196,17 +196,19 @@ export function Learn({ stats, log, go, race, initial, choose }: any) {
           {w.cat === 3 ? ' · ' + w.en.toLowerCase() : ''}
         </h1>
         <h2>{w.ar}</h2>
-        <button className="phrase" onClick={() => teach(w.id, false, true)}>
+        <button className="phrase" onClick={() => replayWord(w.id, false, true)}>
           <bdi dir="ltr">{w.example}</bdi>
           <small>{w.meaning}</small>◖))
         </button>
         {w.cat === 3 && (
-          <button onClick={() => teach(letterWord(w).say)}>اسمع الحرف في كلمة {letterWord(w).en}</button>
+          <button onClick={() => replayWord(letterWord(w).say)}>اسمع الحرف في كلمة {letterWord(w).en}</button>
         )}
-        {w.cat === 3 && w.en === 'X' && <button onClick={() => teach('box')}>صوت كْس في نهاية Box</button>}
+        {w.cat === 3 && w.en === 'X' && (
+          <button onClick={() => replayWord('box')}>صوت كْس في نهاية Box</button>
+        )}
         <div className="row">
-          <button onClick={() => teach(w.say)}>اسمع مرة ثانية</button>
-          <button onClick={() => teach(w.say, true)}>ببطء</button>
+          <button onClick={() => replayWord(w.say)}>{playLabel('اسمع مرة ثانية')}</button>
+          <button onClick={() => replayWord(w.say, true)}>ببطء</button>
           <button onClick={() => log({ id: crypto.randomUUID(), word: w.id, favorite: true })}>
             {stats.favorite[w.id] ? '★ مفضلة' : '☆ أضف'}
           </button>

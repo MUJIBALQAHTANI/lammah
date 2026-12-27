@@ -4,6 +4,7 @@ export const prefs: boolean[] = JSON.parse(localStorage.geniusSound || '[false,t
 const cache = new Map<string, Promise<AudioBuffer | undefined>>()
 let ctx: AudioContext | undefined,
   active: AudioBufferSourceNode | undefined,
+  media: HTMLAudioElement | undefined,
   music: AudioBufferSourceNode | undefined,
   level: GainNode | undefined
 let priority = 0,
@@ -24,8 +25,8 @@ const names: Record<string, string> = {
 const allowed = (i: number) => !prefs[0] && prefs[i] && !document.hidden
 export function unlock() {
   try {
-    ctx ??= new AudioContext()
-    if (ctx.state !== 'running') void ctx.resume()
+    if (!ctx || ctx.state === 'closed') ctx = new AudioContext()
+    if (ctx.state !== 'running') void ctx.resume().catch(() => {})
   } catch {}
 }
 function get(file: string) {
@@ -53,6 +54,11 @@ export function hush() {
   priority = 0
   if (talking) synth?.cancel()
   talking = false
+  if (media) {
+    media.onended = media.onerror = null
+    media.pause()
+    media = undefined
+  }
   active?.stop()
   active = undefined
   if (level) level.gain.value = 0.065
@@ -76,11 +82,34 @@ export async function theme(on: boolean) {
   music.connect(level).connect(ctx.destination)
   music.start()
 }
+function saveSound() {
+  try {
+    localStorage.geniusSound = JSON.stringify(prefs)
+  } catch {}
+  window.dispatchEvent?.(new Event('geniusSound'))
+}
 export function change(i: number) {
   prefs[i] = !prefs[i]
-  localStorage.geniusSound = JSON.stringify(prefs)
+  saveSound()
   hush()
-  void theme(false)
+  void theme(playing)
+}
+export const narrationOff = () => prefs[0] || !prefs[1]
+export function playLabel(normal: string) {
+  return prefs[0] ? 'إلغاء الكتم وسماع النطق' : !prefs[1] ? 'تشغيل النطق' : normal
+}
+// Only an explicit listen action may turn speech back on. Automatic prompts respect saved settings.
+export function enableNarration() {
+  unlock()
+  if (!narrationOff()) return
+  prefs[0] = false
+  prefs[1] = true
+  saveSound()
+  void theme(playing)
+}
+export function replayWord(key: string, slow = false, example = false) {
+  enableNarration()
+  teach(key, slow, example)
 }
 export async function fx(name = 'pick') {
   if (!ctx || !allowed(3)) return
@@ -111,7 +140,9 @@ function talk(lines: Line[], rank: number, channel: number) {
       hush()
       return
     }
-    if (a.file && ctx) {
+    // On touch devices a suspended context may not resume until after this click.
+    // Start the media fallback within the gesture, before any asynchronous fetch.
+    if (a.file && ctx?.state === 'running') {
       const b = await get(a.file)
       if (sequence !== id) return
       if (b && ctx.state === 'running') {
@@ -128,6 +159,31 @@ function talk(lines: Line[], rank: number, channel: number) {
         voice.start()
         return
       }
+    }
+    if (a.file && typeof Audio !== 'undefined') {
+      const clip = (media = new Audio('/lammah/' + a.file))
+      clip.playbackRate = a.slow ? 0.76 : 1
+      clip.onended = () => {
+        if (sequence === id && media === clip) {
+          media = undefined
+          void next()
+        }
+      }
+      const fallback = () => {
+        if (sequence !== id || media !== clip) return
+        media = undefined
+        clip.onended = clip.onerror = null
+        clip.pause()
+        lines.unshift({ ...a, file: undefined })
+        void next()
+      }
+      clip.onerror = fallback
+      try {
+        void clip.play().catch(fallback)
+      } catch {
+        fallback()
+      }
+      return
     }
     if (a.text && synth) {
       const lang = a.en ? 'en' : 'ar',

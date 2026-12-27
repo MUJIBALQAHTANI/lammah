@@ -1,7 +1,7 @@
 import { useEffect, useState, useRef } from 'react'
 import { palette, byId, words, levels, artFor, titles, type Word } from './catalog'
 import type { Tile } from './questions'
-import { prompt, fx, teach, say, prefs } from './audio'
+import { prompt, fx, teach, enableNarration, narrationOff, playLabel } from './audio'
 export function Owl({ pose = 0 }: { pose?: number }) {
   return (
     <span
@@ -194,6 +194,12 @@ export function Board({ card, token, feedback, onPick, onFlip, urgent = false, a
     }
   }
   const onlyAudio = card.voice && !card.stem.art && !card.stem.text
+  const muted = narrationOff()
+  function replay() {
+    enableNarration()
+    if (feedback && w) teach(w.say, !muted)
+    else prompt(card, !muted)
+  }
   return (
     <div className="board">
       <div className="instruction">
@@ -219,20 +225,16 @@ export function Board({ card, token, feedback, onPick, onFlip, urgent = false, a
             </div>
           )}
         </div>
-        <button
-          className="listen"
-          aria-label="اسمع مرة ثانية"
-          onClick={() => (feedback && w ? teach(w.say, true) : prompt(card, true))}
-        >
+        <button className="listen" aria-label={playLabel('اسمع مرة ثانية')} onClick={replay}>
           <Icon n={11} />
         </button>
       </div>
       {!feedback && (card.stem.text || card.stem.art || onlyAudio) && (
-        <div className="stem" onClick={() => prompt(card, true)}>
+        <button type="button" className={'stem' + (onlyAudio && muted ? ' mutedVoice' : '')} onClick={replay}>
           <TileView tile={card.stem} />
           {onlyAudio && (
             <>
-              {hint || prefs[0] || !prefs[1] ? (
+              {hint || muted ? (
                 <bdi dir="auto">{words.find((w) => w.say === card.voice)?.ar}</bdi>
               ) : (
                 <i className="bars">
@@ -241,9 +243,15 @@ export function Board({ card, token, feedback, onPick, onFlip, urgent = false, a
                   ))}
                 </i>
               )}
+              <span className="listenText">{playLabel('اسمع مرة ثانية')}</span>
             </>
           )}
-        </div>
+        </button>
+      )}
+      {muted && (!onlyAudio || feedback) && (
+        <button className="minor" onClick={replay}>
+          {playLabel('')}
+        </button>
       )}
       {free && onlyAudio && !feedback && (
         <button className="minor" onClick={() => Hint(true)}>

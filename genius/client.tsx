@@ -5,7 +5,7 @@ import { Icon, Art, Owl } from './Board'
 import { Race, send, endpoint } from './Race'
 import { Achievements, Learn } from './Learn'
 import { read, record } from './stats'
-import { change, channels, call, fx, hush, prefs, unlock, theme } from './audio'
+import { change, channels, call, fx, hush, prefs, unlock, replayWord, playLabel, narrationOff } from './audio'
 import './style.css'
 const names = ['معجب', 'ريان', 'نايف', 'نورة', 'سارة', 'ليان', 'سلمان', 'فارس']
 const tiles = ['تعلّم معي', 'العب بمفردك', 'تحدَّ أصحابك', 'شاهد المنافسة', 'كيف ألعب؟', 'إنجازاتي']
@@ -99,6 +99,11 @@ function Genius() {
       if (e.persisted) location.reload()
     })
   }, [])
+  useEffect(() => {
+    const update = () => refresh((v) => v + 1)
+    window.addEventListener('geniusSound', update)
+    return () => window.removeEventListener('geniusSound', update)
+  }, [])
   function rename(n: string) {
     N(n)
     const p = localStorage['genPic:' + profile(n)]
@@ -107,6 +112,8 @@ function Genius() {
   return (
     <div
       className="genius"
+      onTouchEndCapture={unlock}
+      onClickCapture={unlock}
       onPointerDownCapture={(e) => {
         unlock()
         if (first.current && page === 'home' && !(e.target as HTMLElement).closest('.speaker')) {
@@ -122,7 +129,12 @@ function Genius() {
           <button onClick={() => go('home')}>‹ القائمة</button>
         )}
         {page !== 'home' && <span>سباق العباقرة</span>}
-        <button className="speaker" onClick={() => D('sound')} aria-label="إعدادات الصوت">
+        <button
+          className="speaker"
+          onClick={() => D('sound')}
+          aria-label={narrationOff() ? 'إعدادات الصوت، النطق متوقف' : 'إعدادات الصوت'}
+        >
+          {!prefs[0] && !prefs[1] && <b aria-hidden="true">!</b>}
           <svg viewBox="0 0 24 24" width="22" fill="none" stroke="currentColor" strokeWidth="2">
             <path d="M3 9h4l5-5v16l-5-5H3Z" fill="currentColor" />
             <path d={prefs[0] ? 'M16 9l6 6m0-6-6 6' : 'M16 8q4 4 0 8m3-11q7 7 0 14'} />
@@ -234,17 +246,12 @@ function Genius() {
                 {channels.map((title, i) => (
                   <label className="channel" key={title}>
                     {title}
-                    <input
-                      type="checkbox"
-                      checked={prefs[i]}
-                      onChange={() => {
-                        change(i)
-                        refresh((v) => v + 1)
-                        if (page === 'race') theme(true)
-                      }}
-                    />
+                    <input type="checkbox" checked={prefs[i]} onChange={() => change(i)} />
                   </label>
                 ))}
+                <button className="gold testVoice" onClick={() => replayWord('apple')}>
+                  {playLabel('جرّب النطق')} · <bdi>Apple</bdi>
+                </button>
               </>
             ) : (
               <>
