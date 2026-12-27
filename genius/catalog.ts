@@ -4,7 +4,15 @@ export const titles =
     '|',
   )
 export const levels = ['المستكشف الصغير', 'البطل الصغير', 'العبقري', 'ملك العباقرة']
-export const modes = ['سباق السرعة', 'تحدّي الوقت', 'تحدّي الدقّة', 'تحدّي الذاكرة', 'التحدّي المختلط', 'تدريب حر']
+export const modes = [
+  'سباق السرعة',
+  'تحدّي الوقت',
+  'تحدّي الدقّة',
+  'تحدّي الذاكرة',
+  'التحدّي المختلط',
+  'تدريب حر',
+  'كأس العباقرة',
+]
 const sheets = [
   'apple تفاحة|banana موزة|orange برتقالة|mango مانجو|strawberry فراولة|watermelon بطيخ|grapes عنب|pineapple أناناس|peach خوخ|pear كمثرى|lemon ليمون|cherry كرز|kiwi كيوي|coconut جوز_الهند|pomegranate رمّان|dates تمر|fig تين|avocado أفوكادو|blueberries توت_أزرق|raspberries توت_العليق|melon شمّام|papaya بابايا|plum برقوق|apricot مشمش|lime ليمون_أخضر',
   'carrot جزرة|potato بطاطس|tomato طماطم|cucumber خيار|onion بصل|garlic ثوم|lettuce خس|corn ذرة|peas بازيلاء|pepper فلفل_حلو|broccoli بروكلي|pumpkin يقطين|eggplant باذنجان|cabbage ملفوف|mushroom فطر|cauliflower قرنبيط|radish فجل|zucchini كوسا|spinach سبانخ|beetroot شمندر|olives زيتون|celery كرفس|ginger زنجبيل|sweet_potato بطاطا_حلوة|chili_pepper فلفل_حار',

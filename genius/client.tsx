@@ -21,6 +21,8 @@ import {
 } from './audio'
 import './style.css'
 import './play.css'
+import { CupIntro, Gem } from './Cup'
+import './cup.css'
 const names = ['معجب', 'ريان', 'نايف', 'نورة', 'سارة', 'ليان', 'سلمان', 'فارس']
 const presetPhotos = [4, 7, 8, 2, 0, 1, 5, 11]
 const autoName = (pic: number) => names[presetPhotos.indexOf(pic)] ?? portraits[pic] ?? names[0]
@@ -37,6 +39,7 @@ function Genius() {
     ),
     [pic, P] = useState(saved?.pic ?? Number(localStorage.lammaAvatar || 4))
   const [join, J] = useState(saved?.join),
+    [cup, Cup] = useState<boolean>(!!saved?.cup),
     [cat, C] = useState(saved?.cat ?? 29),
     [notice, S] = useState(''),
     [pop, D] = useState(''),
@@ -76,7 +79,7 @@ function Genius() {
     Page(page)
     scrollTo(0, 0)
   }
-  function choose(i: number, category = 29) {
+  function choose(i: number, category = 29, competition = false) {
     if (i === 4) {
       D('help')
       return
@@ -92,6 +95,7 @@ function Genius() {
     fx('launch')
     if (i === 0 || i === 5) go(i ? 'stats' : 'learn')
     else {
+      Cup(competition)
       C(category)
       J(['', 'solo', 'seat', 'watch'][i])
       go('race')
@@ -192,9 +196,11 @@ function Genius() {
         {page === 'home' ? (
           <div className="welcome">
             <section>
-              <img className="mascot" src="/lammah/g/owl.webp" alt="البومة الملكية وكتابها السحري" />
-              <h1>سباق العباقرة</h1>
-              <h2>تعلّم الإنجليزية وتحدَّ أصحابك</h2>
+              <img className="mascot" src="/lammah/g/owl.webp?v=cup" alt="البومة الملكية وكتابها السحري" />
+              <div>
+                <h1>سباق العباقرة</h1>
+                <h2>تعلّم الإنجليزية وتحدَّ أصحابك</h2>
+              </div>
             </section>
             <div className="startMenu">
               <div className="identity">
@@ -235,6 +241,28 @@ function Genius() {
                   'نتصل بالساحة…'
                 )}
               </div>
+              {presence?.cupAvailable && (
+                <button
+                  className="cupBanner"
+                  onClick={() => {
+                    void fx('pick')
+                    D('cup')
+                  }}
+                >
+                  <span className="cupGems">
+                    {[0, 1, 2].map((i) => (
+                      <Gem key={i} i={i} />
+                    ))}
+                  </span>
+                  <span>
+                    <strong>كأس العباقرة</strong>
+                    <small>سهل · متوسط · صعب</small>
+                  </span>
+                  <span className="playCup">
+                    <Mark name="play" size={22} />
+                  </span>
+                </button>
+              )}
               <div className="choices">
                 {tiles.map((x, i) => (
                   <button key={x} onClick={() => choose(i)}>
@@ -250,7 +278,7 @@ function Genius() {
         ) : page === 'stats' ? (
           <Achievements stats={stats} go={go} />
         ) : page === 'race' ? (
-          <Race {...{ id, name, pic, join, cat, stats, go, log, notify, setCompeting }} />
+          <Race {...{ id, name, pic, join, cat, cup, stats, go, log, notify, setCompeting }} />
         ) : (
           <Learn
             initial={page === 'review' ? -2 : -1}
@@ -264,15 +292,17 @@ function Genius() {
           ref={modal}
           className="shade"
           aria-label={
-            pop === 'sound'
-              ? 'إعدادات الصوت'
-              : pop === 'avatar'
-                ? 'تغيير الصورة'
-                : pop === 'leave'
-                  ? 'مغادرة السباق'
-                  : pop === 'names'
-                    ? 'اختر اسمًا'
-                    : 'كيف ألعب؟'
+            pop === 'cup'
+              ? 'كأس العباقرة'
+              : pop === 'sound'
+                ? 'إعدادات الصوت'
+                : pop === 'avatar'
+                  ? 'تغيير الصورة'
+                  : pop === 'leave'
+                    ? 'مغادرة السباق'
+                    : pop === 'names'
+                      ? 'اختر اسمًا'
+                      : 'كيف ألعب؟'
           }
           onCancel={() => D('')}
           onClick={() => D('')}
@@ -281,7 +311,16 @@ function Genius() {
             <button className="close" aria-label="إغلاق" onClick={() => D('')}>
               <Mark name="close" size={19} />
             </button>
-            {pop === 'leave' ? (
+            {pop === 'cup' ? (
+              <CupIntro
+                best={read(id).cupBest}
+                players={presence?.players || 0}
+                join={(i) => {
+                  D('')
+                  choose(i, 29, true)
+                }}
+              />
+            ) : pop === 'leave' ? (
               <>
                 <h2>تغادر السباق؟</h2>
                 <p>إذا خرجت الآن بتترك مقعدك. الوقت يستمر وأنت هنا.</p>
@@ -376,6 +415,11 @@ function Genius() {
               <>
                 <Owl pose={8} />
                 <h1>كيف ألعب؟</h1>
+                <p>
+                  <strong>كأس العباقرة</strong> فيه ١٢ سؤالًا. كل ٤ أسئلة يرتفع المستوى. الإجابة الصحيحة بنقطة
+                  في السهل، ونقطتين في المتوسط، و٣ في الصعب. أعلى رصيد يفوز، وعند التعادل نحسب الأكثر إجابات
+                  صحيحة ثم الأقل أخطاء ثم الأسبق في الإنهاء.
+                </p>
                 <p>في «تعلّم معي» اختر عالمًا واستمع للكلمة ثم جرّب خمس بطاقات، من دون وقت أو خسارة.</p>
                 <p>
                   اختر اللعب بمفردك أو شارك الرابط مع أصدقائك. أوّل لاعب يضبط التحدّي ويبدأ بعد استعداد الباقين.

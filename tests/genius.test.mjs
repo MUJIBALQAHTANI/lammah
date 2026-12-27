@@ -216,6 +216,23 @@ test('review schedule, badges, streaks and once-only credits stay private per pr
   assert(awards.length >= 5)
   assert.equal(awards.length, new Set(awards).size)
   assert.equal(read('two').stars, 0)
+  for (let i = 0; i < 2; i++)
+    record('one', {
+      id: 'tournament',
+      result: { place: 1, right: 8, wrong: 4, points: 17 },
+      rivals: 0,
+      code: 'cup',
+    })
+  record('one', {
+    id: 'next-cup',
+    result: { place: 1, right: 6, wrong: 6, points: 12 },
+    rivals: 0,
+    code: 'cup',
+  })
+  assert.equal(read('one').cupBest, 17)
+  assert.equal(read('one').cupPlays, 2)
+  assert.equal(read('one').stars, 15)
+  assert.equal(read('two').cupBest, 0)
 })
 test('mistake in free training retries the same card and incurs no penalty', () => {
   const {
@@ -321,6 +338,21 @@ test('voice priority, replay, mute, Gulf greeting, name recordings and private f
   nodes.at(-1).onended()
   await next()
   assert.equal(spoken.at(-1), 'بدر')
+  const riddle = { title: 'اختر الكلمة بالإنجليزية', stem: { text: 'I have eight arms and can squirt ink.' } }
+  const voices = window.speechSynthesis.getVoices
+  for (const localService of [false, true]) {
+    window.speechSynthesis.getVoices = () => [{ lang: 'en-US', name: 'Samantha', localService }]
+    audio.hush()
+    audio.prompt(riddle)
+    await next()
+    assert.equal(heard.at(-1), '/lammah/g/ar/english.mp3')
+    nodes.at(-1).onended()
+    await next()
+    assert.equal(spoken.includes(riddle.stem.text), localService)
+    assert(!paths.some((url) => url.includes('octopus')))
+  }
+  window.speechSynthesis.getVoices = voices
+  audio.hush()
   assert(!paths.some((x) => x.includes('بدر') || x.includes(encodeURIComponent('بدر'))))
   audio.count(3)
   await next()
@@ -458,4 +490,84 @@ test('suspended audio context uses native clip inside tap and cancels on mute', 
   assert.deepEqual(played, ['/lammah/g/en/dark-blue.mp3?v=owl1'])
   audio.change(0)
   assert.equal(played.at(-1), 'paused')
+})
+
+// Three equal stages at all table sizes. No bonus for local mastery or submitted scores.
+const cup = { mode: 6, cat: 29, count: 12, level: 0, seconds: 120 }
+for (let n = 1; n <= 4; n++)
+  test('Genius Cup progression, private cards, weighted score and replay at ' + n + ' seats', () => {
+    const { room, players } = lobby(n === 4 ? 6 : n)
+    room.solo = n === 1
+    room.command(players[0], { op: 'settings', config: cup, adapt: true }, 20)
+    assert.deepEqual(room.config, cup)
+    assert.equal(room.adapt, false)
+    for (const p of room.seats) p.ready = true
+    start(room)
+    assert.equal(room.end - room.start, 120000)
+    const before = room.round
+    const cards = new Set()
+    for (let i = 0; i < 12; i++) {
+      const t = room.start + 20 + i * 1900,
+        stage = Math.floor(i / 4)
+      room.advance(t)
+      room.broadcast(t)
+      const task = room.task(players[0])
+      assert(!cards.has(task.word.say))
+      cards.add(task.word.say)
+      assert.equal(task.card.options.length, stage + 2)
+      for (const spectator of players.slice(4)) {
+        const seen = spectator.ws.last
+        assert(!seen.card && !seen.feedback && !seen.token && !seen.upcoming)
+        assert(seen.scores.every((r) => !r.splits))
+        room.command(spectator, attempt(room, players[0]), t)
+        assert(!spectator.progress)
+      }
+      for (const [k, p] of room.seats.entries()) {
+        assert.deepEqual(p.ws.last.card, JSON.parse(JSON.stringify(task.card)))
+        assert.equal(p.ws.last.level, stage)
+        const ok = n === 1 || (k === 0 && i < 8) || (k === 1 && i >= 6) || (k === 2 && i === 2)
+        const msg = { ...attempt(room, p, ok), points: 999, right: 999 }
+        room.command(p, msg, t)
+        room.command(p, msg, t)
+        assert.equal(p.progress.index, i + 1)
+        assert.equal(p.progress.feedback.earned, ok ? stage + 1 : 0)
+      }
+    }
+    assert.equal(room.phase, 'result')
+    const win = room.results[0]
+    assert.deepEqual(win.splits, n === 1 ? [4, 4, 4] : [0, 2, 4])
+    assert.equal(win.id, n === 1 ? 'p0' : 'p1')
+    assert.equal(win.points, n === 1 ? 24 : 16)
+    if (n > 1) assert.equal(room.results[1].points, 12)
+    room.broadcast(room.end)
+    for (const p of players) assert.deepEqual(p.ws.last.scores, room.results)
+    room.command(players[0], { op: 'again' }, room.end + 20)
+    assert.equal(room.phase, 'lobby')
+    for (const p of room.seats) p.ready = true
+    start(room, room.end + 30000)
+    assert.notEqual(room.round, before)
+    assert(room.seats.every((p) => !p.progress.points && p.progress.splits.every((s) => !s)))
+  })
+test('Genius Cup settings, exact deadline, weighted tie breakers', () => {
+  const { room, players: p } = lobby(2)
+  const settings = (config, member = p[0]) =>
+    room.command(member, { op: 'settings', config: { ...cup, ...config } }, 10)
+  settings({}, p[1])
+  for (const patch of [{ seconds: 60 }, { count: 10 }, { level: 1 }, { cat: 8 }]) settings(patch)
+  assert.notEqual(room.config.mode, 6)
+  for (const seconds of [180, 120, 90]) {
+    settings({ seconds })
+    assert.equal(room.config.seconds, seconds)
+  }
+  p[1].ready = true
+  start(room)
+  assert.equal(room.end - room.start, 90000)
+  for (const a of p) room.command(a, attempt(room, a), room.start + 2)
+  room.command(p[0], attempt(room, p[0]), room.end)
+  assert.equal(room.phase, 'result')
+  assert(room.results.every((r) => r.place === 1 && r.points === 1))
+  const score = { points: 10, right: 6, wrong: 1, finish: 100 }
+  for (const patch of [{ points: 9, right: 7 }, { right: 5 }, { wrong: 2 }, { finish: 103 }, { finish: 0 }])
+    assert(compare(score, { ...score, ...patch }, 6) < 0)
+  assert.equal(compare(score, { ...score }, 6), 0)
 })

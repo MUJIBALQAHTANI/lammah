@@ -1,6 +1,8 @@
 import type { CSSProperties } from 'react'
 import { Portrait } from '../app/Portrait'
-import { byId, levels, modes, titles } from './catalog'
+import { CUP, levelName, cupMax } from './challenges'
+import { Steps } from './Cup'
+import { byId, modes, titles } from './catalog'
 import { mastered } from './stats'
 import { Owl } from './Board'
 import { Mark } from './Marks'
@@ -13,6 +15,9 @@ type Score = {
   name: string
   pic: number
   right: number
+  points?: number
+  splits?: number[]
+  stage?: number
   wrong: number
   place: number
   ms: number
@@ -38,7 +43,13 @@ export function Stage({ room, seconds }: { room: Room; seconds: number }) {
   const loaded = room.seats.filter((p) => p.loaded).length
   return (
     <div className={'panel countdown ' + (loading ? 'loading' : '')}>
-      <Owl pose={loading ? 5 : 2} />
+      {room.config.mode === CUP ? (
+        <div className="startCup">
+          <Steps />
+        </div>
+      ) : (
+        <Owl pose={loading ? 5 : 2} />
+      )}
       <h1>{loading ? 'نجهّز السباق' : 'استعدّ للتحدّي'}</h1>
       <p>
         {titles[room.config.cat]} · {modes[room.config.mode]}
@@ -102,48 +113,56 @@ export function RaceHud({ s, second }: { s: Room; second: number }) {
   const me = s.scores.find((p) => p.id === s.me)
   const first = s.scores[0]
   // A fixed target gives a linear race. Open-ended rounds use a score-only curve.
-  const goal = c.mode === 3 ? 3 + c.level : c.mode === 0 || c.mode === 2 ? c.count : 0
+  const cup = c.mode === CUP
+  const stage = me ? (s.level ?? 0) : (first?.stage ?? 0)
+  const goal = cup ? cupMax : c.mode === 3 ? 3 + c.level : c.mode === 0 || c.mode === 2 ? c.count : 0
   const remaining = me ? c.count - me.right : 0
   const status =
-    c.mode === 0 && me && remaining > 0 && remaining <= 2
-      ? remaining === 1
-        ? 'إجابة واحدة للتاج!'
-        : 'إجابتان للتاج!'
-      : c.mode === 0
-        ? 'الهدف ' + c.count + ' إجابات صحيحة'
-        : c.mode === 2 && me
-          ? 'أجبت عن ' + (me.right + me.wrong) + ' من ' + c.count
-          : c.mode === 3 && me
-            ? me.moves + ' محاولة'
-            : s.scores.length > 1 && first.right
-              ? first.place === s.scores[1].place
-                ? 'تعادل في الصدارة'
-                : first.id === s.me
-                  ? 'أنت في الصدارة!'
-                  : 'يتقدّم ' + first.name
-              : c.mode === 5
-                ? 'تدرّب على مهلك'
-                : s.solo
-                  ? 'حطّم رقمك الشخصي'
-                  : s.watching + ' يشاهدون'
+    cup && me
+      ? me.right + me.wrong >= 12
+        ? 'أنهيت البطولة'
+        : 'أجبت عن ' + (me.right + me.wrong) + ' من 12'
+      : c.mode === 0 && me && remaining > 0 && remaining <= 2
+        ? remaining === 1
+          ? 'إجابة واحدة للتاج!'
+          : 'إجابتان للتاج!'
+        : c.mode === 0
+          ? 'الهدف ' + c.count + ' إجابات صحيحة'
+          : c.mode === 2 && me
+            ? 'أجبت عن ' + (me.right + me.wrong) + ' من ' + c.count
+            : c.mode === 3 && me
+              ? me.moves + ' محاولة'
+              : s.scores.length > 1 && first.right
+                ? first.place === s.scores[1].place
+                  ? 'تعادل في الصدارة'
+                  : first.id === s.me
+                    ? 'أنت في الصدارة!'
+                    : 'يتقدّم ' + first.name
+                : c.mode === 5
+                  ? 'تدرّب على مهلك'
+                  : s.solo
+                    ? 'حطّم رقمك الشخصي'
+                    : s.watching + ' يشاهدون'
   return (
-    <div className="scorePanel">
+    <div className={cup ? 'scorePanel cupScore' : 'scorePanel'}>
       <div className="metrics">
         <div className="topic">
-          <strong>{titles[c.cat]}</strong>
-          <small>{levels[s.level ?? c.level]}</small>
+          <strong>{cup ? (me ? levelName(stage) : 'الكأس') : titles[c.cat]}</strong>
+          <small>
+            {cup ? (me ? 'المرحلة ' + (stage + 1) + ' من 3' : 'مباشر') : levelName(s.level ?? c.level)}
+          </small>
         </div>
         <Dial left={second} total={s.end ? c.seconds : 0} />
         <div className="points">
           {me ? (
             <>
               <strong key={me.right}>
-                <Mark name="star" size={24} />
-                {me.right}
+                <Mark name={cup ? 'trophy' : 'star'} size={24} />
+                {me.points ?? me.right}
               </strong>
               <small>
-                <Mark name="check" size={15} />
-                {c.mode === 3 ? 'أزواج صحيحة' : 'إجابات صحيحة'}
+                {!cup && <Mark name="check" size={15} />}
+                {cup ? 'من 24 نقطة' : c.mode === 3 ? 'أزواج صحيحة' : 'إجابات صحيحة'}
               </small>
             </>
           ) : (
@@ -157,6 +176,7 @@ export function RaceHud({ s, second }: { s: Room; second: number }) {
           )}
         </div>
       </div>
+      {cup && me && <Steps stage={stage} />}
       <div className="track">
         <div className="raceLabel">
           <span>
@@ -180,7 +200,9 @@ export function RaceHud({ s, second }: { s: Room; second: number }) {
                 className="lane"
                 style={
                   {
-                    '--distance': (goal ? Math.min(1, r.right / goal) : r.right / (r.right + 6)) * 100 + '%',
+                    '--distance':
+                      (goal ? Math.min(1, (r.points ?? r.right) / goal) : r.right / (r.right + 6)) * 100 +
+                      '%',
                   } as CSSProperties
                 }
               >
@@ -191,7 +213,7 @@ export function RaceHud({ s, second }: { s: Room; second: number }) {
                 </span>
               </div>
               <span className="finish" aria-hidden="true" />
-              <strong>{r.right}</strong>
+              <strong>{r.points ?? r.right}</strong>
             </div>
           )
         })}
@@ -205,6 +227,7 @@ export function Results({ s, send, go, again, stats, previous }: any) {
   const me = list.find((r) => r.id === s.me)
   const tied = list.filter((r) => r.place === 1).length > 1
   const solo = list.length === 1
+  const cup = s.config.mode === CUP
   const training = s.config.mode === 5
   const leader = s.leader === s.me
   const hasSeat = s.seats.some((p: Seat) => p.id === s.me)
@@ -215,10 +238,16 @@ export function Results({ s, send, go, again, stats, previous }: any) {
       ? 'أكملت التدريب!'
       : 'أكملتم التدريب!'
     : solo
-      ? 'أكملت الجولة!'
+      ? cup
+        ? me && me.right + me.wrong === 12
+          ? 'أكملت الكأس!'
+          : 'انتهى الوقت'
+        : 'أكملت الجولة!'
       : tied
         ? 'تعادل الأبطال'
-        : 'عبقري الجولة'
+        : cup
+          ? 'بطل الكأس'
+          : 'عبقري الجولة'
   return (
     <div className="panel results">
       <div className="rain">
@@ -254,6 +283,15 @@ export function Results({ s, send, go, again, stats, previous }: any) {
           ))}
         </div>
       )}
+      {cup && me && (
+        <div className="cupSummary">
+          <strong>
+            <Mark name="trophy" size={29} />
+            رصيدك <bdi dir="ltr">{me.points} / 24</bdi>
+          </strong>
+          <Steps splits={me.splits} />
+        </div>
+      )}
       {me && (
         <div className="myResult">
           <div>
@@ -273,7 +311,7 @@ export function Results({ s, send, go, again, stats, previous }: any) {
       )}
       {me && !training && (
         <p className="record">
-          {me.right > previous && <strong>رقم جديد!　</strong>}أفضل رقم سابق {previous}
+          {(me.points ?? me.right) > previous && <strong>رقم جديد!　</strong>}أفضل رقم سابق {previous}
         </p>
       )}
       <div className="resultActions">
@@ -303,9 +341,9 @@ export function Results({ s, send, go, again, stats, previous }: any) {
               <span>{r.place}</span>
               <Portrait n={r.pic} />
               <bdi>{r.name}</bdi>
-              <strong aria-label={r.right + ' صحيحة'}>
-                <Mark name="check" size={17} />
-                {r.right}
+              <strong aria-label={cup ? r.points + ' نقطة' : r.right + ' صحيحة'}>
+                <Mark name={cup ? 'trophy' : 'check'} size={17} />
+                {r.points ?? r.right}
               </strong>
               <strong aria-label={r.wrong + ' أخطاء'}>
                 <Mark name="close" size={16} />
@@ -314,8 +352,8 @@ export function Results({ s, send, go, again, stats, previous }: any) {
               <Mark name="next" size={17} />
             </summary>
             <small>
-              دقة {r.accuracy}٪ · {(r.ms / 1000).toFixed(1)} ث · سلسلة {r.best} · {r.right} نجمة{' '}
-              {r.moves ? ' · ' + r.moves + ' محاولة' : ''}
+              {cup && r.right + ' صحيحة · '}دقة {r.accuracy}٪ · {(r.ms / 1000).toFixed(1)} ث · سلسلة {r.best}{' '}
+              · {r.right} نجمة {r.moves ? ' · ' + r.moves + ' محاولة' : ''}
             </small>
           </details>
         ))}

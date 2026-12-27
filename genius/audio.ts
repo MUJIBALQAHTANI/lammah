@@ -381,6 +381,10 @@ export function prompt(card: any, slow = false, automatic = false) {
   const only = card.voice && ((!card.stem.art && !stem) || slow)
   const lines: Line[] = only ? [] : [intro]
   if (card.voice) lines.push(english(card.voice, undefined, slow))
+  // Reading clues are fixed English sentences. Prefer the device voice on
+  // this step and keep the recorded word hidden until the answer is locked.
+  else if (guide === 'english' && /^[A-Z].+[.?]$/.test(stem || ''))
+    lines.push({ text: stem, en: true, local: true, slow })
   else if (guide === 'number') lines.push(...arithmetic(stem, slow))
   else if (guide === 'opposite') {
     const w = words.find((x) => x.en === stem)

@@ -1,0 +1,1202 @@
+@font-face {
+  font-family: Readex;
+  src: url('/lammah/g/readex-pro.woff2') format('woff2');
+  font-display: swap;
+  font-weight: 200 700;
+  unicode-range: U+0600-06FF, U+0750-077F, U+0870-089F, U+08A0-08FF, U+FB50-FDFF, U+FE70-FEFF;
+}
+@font-face {
+  font-family: Nunito;
+  src: url('/lammah/g/nunito.woff2') format('woff2');
+  font-display: swap;
+  font-weight: 200 1000;
+}
+body {
+  --reading: Readex, Nunito, Arial, sans-serif;
+  font-family: var(--reading);
+  font-weight: 600;
+}
+bdi[dir='ltr'],
+.study h1,
+.symbol,
+.board .answers button,
+.board .stem,
+.board .correction {
+  font-family: var(--reading);
+  font-weight: 850;
+}
+bdi[dir='ltr'] {
+  direction: ltr;
+  unicode-bidi: isolate;
+}
+.choices button,
+.worlds button,
+.answers button {
+  touch-action: manipulation;
+}
+.welcome .presence {
+  margin-block: 12px;
+}
+.startMenu {
+  background: linear-gradient(144deg, #32297af7, #181440f7 66%, #271559ed);
+  padding: clamp(13px, 2.35vw, 25px);
+  box-shadow:
+    inset 0 1px 0 #b4beff66,
+    0 12px 54px #05032977;
+}
+.startMenu .identity input {
+  font-family: var(--reading);
+  font-weight: 650;
+}
+.startMenu .choices button {
+  min-height: clamp(52px, 7.2dvh, 70px);
+}
+.startMenu .choices button:nth-child(3) {
+  font-size: clamp(23px, 3vw, 32px);
+}
+.startMenu .choices {
+  gap: clamp(10px, 1.5dvh, 15px) 9px;
+}
+.cupBanner {
+  display: flex;
+  width: 100%;
+  justify-content: space-between;
+  margin: 0 auto clamp(10px, 1.6dvh, 17px);
+  padding: 7px 5%;
+  gap: 7px;
+  background:
+    radial-gradient(ellipse at 84% 65%, #7656e4aa, transparent 34%),
+    linear-gradient(120deg, #2a2273, #5230ab 57%, #54258f);
+  border: 1px solid #ffda80;
+  border-radius: 19px;
+  box-shadow:
+    0 4px #775033,
+    inset 0 0 16px #e58fff48,
+    0 5px 24px #100726a6;
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+}
+.cupBanner::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(114deg, transparent 38%, #fff3 50%, transparent 62%);
+  animation: sheen 6s ease-in-out infinite;
+  z-index: -1;
+}
+@keyframes sheen {
+  0%,
+  67% {
+    transform: translateX(120%);
+  }
+  95%,
+  100% {
+    transform: translateX(-120%);
+  }
+}
+.cupBanner strong,
+.cupCover strong,
+.cupCover h1 {
+  color: var(--gold);
+  font: clamp(23px, 3.1vw, 32px)/1.16 L;
+  text-shadow: 0 2px #77312b;
+  white-space: nowrap;
+}
+.cupBanner small {
+  display: block;
+  font-size: clamp(11px, 2.7vw, 14px);
+  color: #f8f6ff;
+}
+.playCup {
+  width: 36px;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: linear-gradient(#fff7a8, #ffac3c);
+  color: #31216b;
+  box-shadow: 0 3px #a85a19;
+  display: grid;
+  place-items: center;
+  transform: scaleX(-1);
+}
+.gem {
+  width: 54px;
+  aspect-ratio: 1;
+  background: url(/lammah/g/gems.webp) 0 0/200% 200% no-repeat;
+  display: inline-block;
+  flex: none;
+  filter: drop-shadow(0 3px 3px #0a093e6b);
+}
+.gem1 {
+  background-position: 100% 0;
+}
+.gem2 {
+  background-position: 0 100%;
+}
+.gem3 {
+  background-position: 100% 100%;
+}
+.cupGems {
+  display: flex;
+  direction: ltr;
+  align-items: center;
+}
+.cupGems .gem {
+  width: clamp(32px, 10.1vw, 56px);
+}
+.cupGems .gem1 {
+  margin: 0 -10%;
+  z-index: 1;
+  transform: scale(1.2) translateY(-4%);
+}
+.cupGems .gem0 {
+  transform: rotate(-16deg) translateY(8%);
+}
+.cupGems .gem2 {
+  transform: rotate(16deg) translateY(8%);
+}
+.cupGems::after {
+  content: '';
+  width: 1px;
+  height: 1px;
+}
+.startMenu > small {
+  margin-top: 14px;
+}
+.popup:has(.cupIntro) {
+  padding: 0 0 19px;
+  overflow: hidden;
+}
+.popup .close {
+  z-index: 2;
+}
+.cupCover {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-width: 0;
+  aspect-ratio: 3.08;
+  position: relative;
+  isolation: isolate;
+  padding: 8px 1% 9px 46%;
+  border-radius: 18px;
+  overflow: hidden;
+  background: #17105a;
+  box-shadow: inset 0 0 0 1px #ffe49742;
+}
+.cupCover:before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: url(/lammah/g/cup.webp) left center/auto 100% no-repeat;
+  z-index: -1;
+  mask-image: linear-gradient(90deg, black 41%, transparent 93%);
+}
+.cupCover strong,
+.cupCover h1 {
+  font-size: clamp(23px, 7.4vw, 38px);
+  filter: none;
+  background: none;
+  -webkit-text-fill-color: currentColor;
+}
+.cupCover span {
+  font-size: clamp(12px, 3vw, 17px);
+}
+.cupCover small {
+  font-size: 13px;
+  color: #dbd4ff;
+}
+.cupIntro .cupCover {
+  border-radius: 0;
+  aspect-ratio: 2.63;
+  padding-left: 45%;
+}
+.cupIntro .cupCover strong {
+  font: 600 clamp(12px, 3.5vw, 17px)/1.6 var(--reading);
+  color: white;
+  text-shadow: none;
+}
+.cupIntro .cupCover small {
+  font-size: 12px;
+}
+.cupIntro .cupCover:before {
+  left: 5%;
+  background-position: left center;
+  mask-image: linear-gradient(90deg, transparent, black 8%, black 51%, transparent);
+}
+.popup:has(.cupIntro) .close {
+  left: 5px;
+  top: 5px;
+  width: 36px;
+  min-height: 36px;
+  height: 36px;
+}
+.cupIntro .cupCover {
+  padding-left: 49%;
+}
+.startMenu .choices button:nth-child(n + 4) {
+  padding-inline: 2px;
+}
+.cupIntro .cupCover h1 {
+  font-size: clamp(22px, 6.7vw, 36px);
+}
+.cupBanner small,
+.cupCover small,
+.cupCover span,
+.cupIntro .cupCover strong {
+  font-family: var(--reading);
+}
+.cupIntro > p {
+  font-size: 16px;
+  margin: 16px 7%;
+  color: #ebeaff;
+  text-wrap: balance;
+}
+.cupIntro > button {
+  display: flex;
+  width: 90%;
+  margin: 12px auto 0;
+  min-height: 50px;
+  font: 23px L;
+}
+.cupIntro > small {
+  display: block;
+  margin: 14px auto 0;
+  max-width: 85%;
+  color: var(--faint);
+}
+.cupIntro .steps {
+  margin: 16px 5%;
+}
+[data-rank='0'] {
+  --jewel: #65ffcf;
+  --wash: #126260;
+}
+[data-rank='1'] {
+  --jewel: #78d9ff;
+  --wash: #174ca9;
+}
+[data-rank='2'] {
+  --jewel: #ffaf76;
+  --wash: #94323d;
+}
+[data-rank='3'] {
+  --jewel: #dfa2ff;
+  --wash: #722697;
+}
+.steps,
+.ranks {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: clamp(5px, 1.7vw, 11px);
+  width: auto;
+  min-width: 0;
+}
+.steps > div,
+.ranks button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  position: relative;
+  min-width: 0;
+  border-radius: 16px;
+  border: 1px solid color-mix(in srgb, var(--jewel) 48%, transparent);
+  background: linear-gradient(155deg, var(--wash), #171341 128%);
+  padding: 7px 3px;
+}
+.steps > div span:not(.gem) {
+  font: 23px/1.17 L;
+  color: var(--jewel);
+}
+.steps small {
+  display: block;
+  color: white;
+  font: 650 14px/1.35 var(--reading);
+  white-space: nowrap;
+}
+.steps:not(.miniSteps) .gem {
+  width: clamp(38px, 10vw, 60px);
+}
+.cupTime,
+.rankTitle,
+.cupSummary strong,
+.cupMemory,
+.formatSwitch {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.cupTime {
+  background: #100e38bf;
+  border-radius: 17px;
+  padding: 6px 12px;
+}
+.cupTime button {
+  padding: 3px;
+  flex: 1;
+  font-size: 16px;
+  border-radius: 12px;
+  max-width: 124px;
+  min-height: 42px;
+  white-space: nowrap;
+}
+.cupTime strong {
+  font-size: clamp(13px, 3.4vw, 17px);
+  flex: auto;
+  text-align: right;
+}
+.cupTime button[aria-pressed='true'] {
+  background: linear-gradient(145deg, #79ffdf, #37d3ed);
+  color: #102353;
+  border-color: #affafa;
+}
+.cupTime button:disabled:not([aria-pressed='true']) {
+  display: none;
+}
+.difficulty,
+.ladderConfig,
+.matchSetup {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: var(--space, 12px);
+}
+.difficulty {
+  margin-block: 16px;
+}
+.matchSetup .difficulty {
+  margin: 0;
+  gap: 5px;
+}
+.rankTitle strong {
+  font: 24px/1.25 L;
+}
+.rankTitle span {
+  font-size: 14px;
+  color: var(--gold);
+}
+.ranks {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.ranks button {
+  flex-direction: column;
+  gap: 2px;
+  line-height: 1;
+  padding: 5px 2px 7px;
+  color: white;
+  border-radius: 17px;
+}
+.ranks button b {
+  font: normal clamp(19px, 5.4vw, 25px)/1.18 L;
+}
+.ranks .gem {
+  transition: transform 0.22s;
+  width: clamp(41px, 7dvh, 66px);
+}
+.ranks button[aria-pressed='true'] {
+  border-color: var(--jewel);
+  box-shadow:
+    0 0 0 1px var(--jewel),
+    inset 0 0 18px #ffffff28,
+    0 4px 15px color-mix(in srgb, var(--jewel) 22%, transparent);
+  color: var(--jewel);
+}
+.ranks button[aria-pressed='true'] .gem {
+  transform: translateY(-4%) scale(1.08);
+}
+.ranks .mark-check {
+  position: absolute;
+  left: 4px;
+  top: 4px;
+  color: #162840;
+  background: var(--jewel);
+  border-radius: 50%;
+  padding: 2px;
+  stroke-width: 3;
+  width: 18px;
+  height: 18px;
+}
+.lobby {
+  --space: clamp(8px, 1.36dvh, 14px);
+}
+.matchSetup .chooseCat,
+.matchSetup .settings {
+  margin: 0;
+}
+.lobby .chooseCat {
+  min-height: 50px;
+  padding-block: 6px;
+}
+.matchSetup .settings select {
+  max-width: none;
+}
+.goalText {
+  line-height: 1.6;
+  text-wrap: balance;
+  font-size: clamp(12px, 3.3vw, 15px);
+}
+.formatSwitch {
+  gap: 3px;
+  background: #120f3bde;
+  padding: 4px;
+  border: 1px solid #908be360;
+  border-radius: 17px;
+}
+.formatSwitch button {
+  flex: 1;
+  background: none;
+  border: 0;
+  min-height: 42px;
+  padding: 4px 2px;
+  box-shadow: none;
+  font: clamp(17px, 4.8vw, 23px)/1.28 L;
+  color: #ccc4f0;
+}
+.formatSwitch [aria-pressed='true'] {
+  color: #fff;
+  background: linear-gradient(135deg, #605dd3, #723bbc);
+  border: 1px solid #aea4ff91;
+  box-shadow: inset 0 1px #ffffff45;
+  border-radius: 13px;
+}
+.formatSwitch [aria-pressed='true']:last-child {
+  color: #ffed9b;
+}
+.matchSetup .cupCover {
+  max-height: 165px;
+  width: 100%;
+  background-color: #160d49;
+}
+.cupSummary,
+.cupMemory {
+  border-radius: 21px;
+  background: linear-gradient(120deg, #4542a455, #14244f98);
+  padding: 12px;
+  border: 1px solid #d2ad684f;
+  margin: 14px 0;
+}
+.cupMemory .mark,
+.cupMemory strong,
+.cupSummary strong {
+  color: var(--gold);
+}
+.cupMemory small {
+  display: block;
+  color: #e9e9ff;
+}
+.cupMemory span {
+  margin-left: auto;
+  text-align: right;
+}
+.cupSummary strong {
+  font: 25px L;
+  justify-content: center;
+  margin-bottom: 10px;
+}
+.cupSummary strong bdi {
+  font-size: 22px;
+}
+.miniSteps {
+  gap: 7px;
+  margin-top: 7px;
+}
+.miniSteps > div {
+  padding: 2px 4px;
+  opacity: 0.65;
+  border-radius: 12px;
+  gap: 4px;
+}
+.miniSteps > div[aria-current] {
+  border-color: var(--jewel);
+  opacity: 1;
+  box-shadow: inset 0 0 8px #fff2;
+  animation: bounce 0.48s;
+}
+.miniSteps .gem {
+  width: 25px;
+}
+.miniSteps .doneStep {
+  opacity: 1;
+}
+.miniSteps > div span:not(.gem) {
+  font: 17px L;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.miniSteps small {
+  font: 800 13px Nunito;
+  direction: ltr;
+}
+.cupEarned {
+  background: #ffe174;
+  color: #423069;
+  display: inline-block;
+  font: 900 18px Nunito;
+  border-radius: 12px;
+  padding: 1px 6px;
+  animation: bounce 0.35s;
+}
+.contest .board.readClue .stem,
+.board.readClue .stem {
+  width: 100%;
+  font-size: clamp(18px, min(5.5vw, 3.2dvh), 28px);
+  line-height: 1.28;
+  text-wrap: balance;
+  padding: 10px 9px;
+}
+.board .stem > bdi[dir='ltr'] {
+  font-weight: 850;
+  letter-spacing: 0.005em;
+}
+.answers bdi {
+  line-height: 1.22;
+  word-break: normal;
+  overflow-wrap: normal;
+  hyphens: manual;
+}
+.board .answers button > bdi[dir='ltr'] {
+  max-width: 100%;
+  font-size: min(clamp(16px, min(16cqw, 42cqh), 38px), var(--fit, 120cqw));
+}
+.board .answers:is(.long, .memory, .match) button > bdi[dir='ltr'] {
+  font-size: min(clamp(14px, min(14cqw, 29cqh), 26px), var(--fit, 120cqw));
+}
+.board .answers button > bdi {
+  overflow-wrap: anywhere;
+}
+.answers button:not(.back) {
+  box-shadow:
+    0 4px #7579bf,
+    0 8px 15px #090b3e63,
+    inset 0 0 10px #7b92d01a;
+}
+.answers button.good {
+  box-shadow:
+    0 4px #138371,
+    0 0 20px #4fefb13b;
+}
+.answers button.bad {
+  box-shadow: 0 4px #b74763;
+}
+.board .answers .swatch,
+.study .swatch {
+  box-shadow:
+    0 6px 13px #22275325,
+    inset 0 0 0 2px #19275426,
+    inset 0 -4px 7px #141a5212;
+}
+.board .answers .swatch {
+  max-height: 95%;
+}
+.worlds button bdi[dir='ltr'] {
+  line-height: 1.28;
+  font-weight: 820;
+  display: block;
+}
+.study .phrase bdi {
+  font-size: clamp(17px, 4.8vw, 24px);
+}
+.study .phrase small {
+  font-size: clamp(13px, 3.7vw, 16px);
+  color: #d9ddff;
+}
+.study h1[dir='ltr'] {
+  color: white;
+  -webkit-text-fill-color: white;
+  font-size: clamp(30px, min(9vw, 5.9dvh), 55px);
+  line-height: 1.22;
+}
+.study h2 {
+  font-family: var(--reading);
+  font-size: clamp(18px, 4.6vw, 24px);
+  line-height: 1.45;
+}
+.study .poster {
+  border: 3px solid #c4e6ff;
+  box-shadow:
+    0 5px #8486db,
+    0 10px 30px #5254bb5e;
+}
+@media (max-width: 530px) {
+  .steps:not(.miniSteps) > div {
+    flex-direction: column;
+    gap: 1px;
+  }
+  .steps:not(.miniSteps) > div span:not(.gem) {
+    font-size: 19px;
+  }
+  .steps:not(.miniSteps) small {
+    font-size: 12px;
+  }
+  .cupTime {
+    gap: 5px;
+    padding: 5px 7px;
+  }
+  .cupTime button {
+    font-size: 14px;
+  }
+  .miniSteps .mark-check {
+    display: none;
+  }
+  .ranks .gem {
+    width: clamp(39px, 12vw, 53px);
+  }
+  .rankTitle strong {
+    font-size: 21px;
+  }
+  .formatSwitch .mark {
+    width: 18px;
+  }
+  .cupSummary strong {
+    font-size: 22px;
+  }
+  .lobby .panelTitle .owl {
+    width: min(13vw, 56px);
+  }
+  .lobby .panelTitle h1 {
+    font-size: clamp(25px, 7vw, 32px);
+  }
+  .cupCover {
+    padding-left: 45%;
+  }
+  .cupCover small {
+    font-size: 11px;
+  }
+  .cupTime strong {
+    font-size: 13px;
+  }
+  .lobby .chooseCat {
+    font-size: 21px;
+  }
+  .lobby .chooseCat .worldMark {
+    width: 36px;
+  }
+  .matchSetup .settings {
+    gap: 6px 9px;
+  }
+  .matchSetup .settings label {
+    font-size: 13px;
+  }
+  .cupMemory {
+    flex-wrap: wrap;
+    font-size: 13px;
+  }
+  .cupMemory strong {
+    display: flex;
+    flex-direction: column;
+  }
+  .board .answers.len3:not(.match, .long) bdi {
+    font-size: clamp(13px, min(13.5cqw, 33cqh), 26px);
+  }
+}
+@media (max-width: 770px) and (orientation: portrait), (max-width: 559px) {
+  .wrap:has(.welcome) {
+    min-height: calc(var(--available) - 5px);
+  }
+  .welcome > section {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+  }
+  .welcome .mascot {
+    width: min(35%, 19dvh);
+    margin: -3% -2% -4% 0;
+  }
+  .welcome h1 {
+    font-size: min(10.5vw, 6.7dvh);
+  }
+  .welcome h2 {
+    font-size: min(4.25vw, 2.9dvh);
+    margin-top: 3px;
+  }
+  .welcome .presence {
+    margin: 10px 0 12px;
+    font-size: clamp(11px, 3vw, 14px);
+  }
+  .startMenu .choices button {
+    min-height: clamp(47px, 7.9dvh, 68px);
+  }
+  .startMenu .choices button:nth-child(n + 4) {
+    gap: 4px;
+    min-height: clamp(46px, 7dvh, 66px);
+  }
+  .startMenu .choices button:nth-child(n + 4) .mark {
+    width: min(5.7vw, 24px);
+  }
+  .startMenu .identity {
+    padding-block: 4px;
+  }
+  .startMenu .identity button:first-child {
+    width: clamp(40px, 6.6dvh, 58px);
+  }
+  .cupBanner {
+    padding: 7px 4%;
+  }
+  .cupBanner strong {
+    font-size: clamp(23px, 6.6vw, 31px);
+  }
+  .cupGems .gem {
+    width: clamp(27px, 10vw, 51px);
+  }
+  .startMenu > small {
+    margin-top: 10px;
+  }
+}
+@media (max-height: 680px) and (orientation: portrait) {
+  .lobby {
+    --space: 6px;
+    padding: 10px;
+  }
+  .matchSetup .difficulty {
+    gap: 3px;
+  }
+  .welcome .presence {
+    margin-block: 7px 9px;
+  }
+  .startMenu {
+    padding: 10px;
+  }
+  .startMenu .choices {
+    gap: 9px 7px;
+  }
+  .startMenu .choices button {
+    padding: 4px 1px;
+  }
+  .cupBanner {
+    padding: 5px 3%;
+    margin-bottom: 10px;
+  }
+  .startMenu > small {
+    margin-top: 7px;
+    font-size: 11px;
+  }
+  .cupBanner strong {
+    font-size: 21px;
+  }
+  .cupBanner small {
+    font-size: 10px;
+  }
+  .playCup {
+    width: 29px;
+  }
+  .miniSteps .gem {
+    width: 19px;
+  }
+  .miniSteps > div span:not(.gem) {
+    font-size: 15px;
+  }
+  .cupScore .miniSteps {
+    gap: 4px;
+    margin-top: 3px;
+  }
+  .cupScore .raceLabel {
+    display: none;
+  }
+  .board.readClue .stem {
+    font-size: 16px !important;
+    padding: 6px !important;
+  }
+}
+@media (min-width: 680px) and (max-height: 540px) {
+  .lobby .matchSetup {
+    grid-column: 2;
+    grid-row: 1/6;
+  }
+  .lobby .matchSetup .chooseCat,
+  .lobby .matchSetup .settings {
+    grid-area: auto;
+  }
+  .lobby .goalText,
+  .lobby > .gold {
+    grid-column: 1;
+    grid-row: auto;
+  }
+  .lobby .matchSetup .ranks .gem {
+    width: 36px;
+  }
+  .lobby .matchSetup .rankTitle strong {
+    font-size: 18px;
+  }
+  .lobby .ranks button {
+    flex-direction: row;
+  }
+  .lobby .ranks .mark-check {
+    display: none;
+  }
+  .lobby .matchSetup .ranks b {
+    font-size: 16px;
+  }
+  .lobby .matchSetup .cupCover {
+    max-height: 88px;
+  }
+  .lobby .matchSetup .cupCover strong {
+    font-size: 23px;
+  }
+  .lobby .matchSetup .cupCover span {
+    font-size: 13px;
+  }
+  .matchSetup .steps:not(.miniSteps) .gem {
+    width: 30px;
+  }
+  .matchSetup .steps > div {
+    flex-direction: column;
+  }
+  .matchSetup .steps > div span:not(.gem) {
+    font-size: 18px;
+  }
+  .lobby .matchSetup .settings label {
+    flex-direction: column;
+    gap: 3px;
+  }
+  .lobby .matchSetup .settings select {
+    max-width: 100%;
+  }
+  .lobby.soloLobby,
+  .panel.lobby {
+    display: grid;
+    align-content: center;
+    gap: 6px 16px;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.18fr);
+    --space: 6px;
+  }
+  .panel.lobby .matchSetup {
+    grid-area: 1 / 2 / 6 / 3;
+    align-self: center;
+  }
+  .panel.lobby .panelTitle {
+    grid-area: 1 / 1;
+    align-self: end;
+  }
+  .panel.lobby .seats {
+    grid-area: 2 / 1;
+  }
+  .panel.lobby .goalText {
+    grid-area: 3 / 1;
+  }
+  .panel.lobby > .gold {
+    grid-area: 4 / 1;
+    align-self: start;
+  }
+  .panel.lobby .roomLinks {
+    grid-area: 5 / 1;
+  }
+  .panel.soloLobby .panelTitle {
+    grid-row: 1/3;
+  }
+  .panel.lobby .matchSetup .settings label {
+    flex-direction: row;
+  }
+  .panel.lobby .matchSetup .settings select {
+    max-width: none;
+    min-height: 36px;
+    padding: 4px;
+  }
+  .panel.lobby .matchSetup .chooseCat {
+    min-height: 40px;
+    padding: 3px 8px;
+  }
+  .panel.lobby .matchSetup .chooseCat .worldMark {
+    width: 34px;
+  }
+  .lobby .matchSetup .ranks {
+    gap: 5px;
+  }
+  .lobby .matchSetup .ranks .gem {
+    width: 29px;
+  }
+  .lobby .matchSetup .ranks b {
+    white-space: nowrap;
+  }
+  .lobby .matchSetup .cupCover {
+    aspect-ratio: auto;
+    height: clamp(64px, 21dvh, 85px);
+    padding-block: 2px;
+    gap: 1px;
+  }
+  .lobby .matchSetup .cupCover small {
+    font-size: 11px;
+  }
+  .lobby .matchSetup .steps > div {
+    flex-direction: row;
+    padding: 4px 2px;
+    gap: 2px;
+  }
+  .lobby .matchSetup .steps small {
+    font-size: 12px;
+  }
+  .formatSwitch button {
+    min-height: 35px;
+    font-size: 18px;
+  }
+  .panel.lobby .rankTitle strong {
+    font-size: 19px;
+  }
+  .lobby .matchSetup .cupTime button {
+    min-height: 38px;
+  }
+  .panel.lobby .matchSetup .steps {
+    gap: 6px;
+  }
+  .cupBanner {
+    min-height: 44px;
+    padding: 2px 7%;
+    margin-bottom: 7px;
+  }
+  .cupBanner small {
+    display: none;
+  }
+  .cupGems .gem {
+    width: 31px;
+  }
+  .cupBanner strong {
+    font-size: 19px;
+  }
+  .playCup {
+    width: 26px;
+  }
+  .startMenu .choices button {
+    min-height: 39px;
+    padding: 2px;
+  }
+  .startMenu .choices {
+    gap: 6px;
+  }
+  .startMenu .presence {
+    margin-block: 5px;
+  }
+  .startMenu {
+    padding: 9px;
+  }
+  .startMenu > small {
+    display: none;
+  }
+}
+@media (orientation: landscape) and (max-height: 600px) {
+  .miniSteps .gem {
+    display: none;
+  }
+  .cupScore .miniSteps {
+    gap: 2px;
+    margin-top: 3px;
+  }
+  .miniSteps > div span:not(.gem) {
+    font-size: 14px;
+    gap: 2px;
+  }
+  .miniSteps .mark {
+    display: none;
+  }
+  .cupScore .raceLabel {
+    display: none;
+  }
+  .contest .board.readClue .stem {
+    font-size: 17px;
+    padding: 5px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cupBanner:before,
+  .miniSteps > div[aria-current] {
+    animation: none;
+  }
+  .gem {
+    transition: none;
+  }
+}
+
+@media (max-width: 760px) and (min-width: 680px) and (max-height: 540px) {
+  .panel.lobby .matchSetup .ranks .gem {
+    width: 22px;
+  }
+  .panel.lobby .matchSetup .ranks b {
+    font-size: 15px;
+  }
+  .panel.lobby .matchSetup .cupTime strong {
+    font-size: 14px;
+  }
+}
+@media (max-width: 380px) and (max-height: 640px) {
+  .panel.lobby {
+    gap: 6px;
+  }
+  .panel.lobby .formatSwitch button {
+    min-height: 35px;
+  }
+  .panel.lobby .ranks .gem {
+    width: 35px;
+  }
+  .panel.lobby .chooseCat {
+    min-height: 46px;
+    padding-block: 3px;
+  }
+  .panel.lobby .rankTitle strong {
+    font-size: 21px;
+  }
+}
+
+.cupEarned {
+  margin-inline: 6px;
+  font-style: normal;
+  line-height: 1.1;
+  vertical-align: middle;
+}
+.correction span:last-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.correction > .art,
+.correction > .swatch {
+  flex: 0 0 auto;
+}
+.cupScore + .board .correction {
+  font-size: clamp(14px, 3.8vw, 21px);
+  gap: 6px;
+}
+.board.fillGap .stem > bdi {
+  font-size: clamp(15px, min(4.85vw, 4dvh), 26px);
+  white-space: nowrap;
+  letter-spacing: 0;
+}
+.board.fillGap .stem {
+  gap: 6px;
+}
+.board.fillGap .stem > .art {
+  max-width: 19vw;
+}
+.board:not(.illustrated, .readClue, .audioQuestion) .stem > bdi[dir='ltr'] {
+  font-size: clamp(23px, min(6.9vw, 4.4dvh), 37px);
+}
+.genius:has(.award) nav > span {
+  visibility: hidden;
+}
+.award {
+  pointer-events: none;
+}
+@media (max-width: 520px) {
+  .award {
+    font-size: 12px;
+    gap: 3px;
+    padding: 4px 6px;
+    max-width: calc(100vw - 172px);
+    margin-left: -20px;
+    line-height: 1.28;
+    min-height: 40px;
+    justify-content: center;
+  }
+  .award .icon {
+    width: 23px;
+  }
+  .study h1[dir='ltr'] {
+    font-size: clamp(25px, 7.4vw, 37px);
+  }
+}
+@media (min-width: 371px) and (orientation: portrait) and (max-height: 930px) {
+  .panel.lobby:not(.soloLobby) {
+    --space: 8px;
+    padding-block: 12px;
+  }
+  .panel.lobby .seats button {
+    min-height: clamp(58px, 8.4dvh, 78px);
+    padding-block: 4px;
+  }
+  .lobby:not(.soloLobby) .matchSetup .cupCover {
+    max-height: 96px;
+  }
+}
+@media (max-height: 700px) and (orientation: portrait) {
+  .lobby:not(.soloLobby) .matchSetup .cupCover {
+    max-height: 72px;
+    padding-block: 3px;
+    gap: 1px;
+  }
+  .lobby:not(.soloLobby) .matchSetup .cupCover strong {
+    font-size: 21px;
+  }
+  .lobby:not(.soloLobby) .matchSetup .cupCover small {
+    font-size: 10px;
+  }
+  .lobby:not(.soloLobby) .matchSetup .steps .gem {
+    width: 27px;
+  }
+  .lobby:not(.soloLobby) .steps:not(.miniSteps) > div {
+    padding: 3px;
+  }
+  .lobby:not(.soloLobby) .cupTime {
+    padding-block: 3px;
+  }
+  .panel.lobby .seats button {
+    min-height: 48px;
+    padding-block: 3px;
+  }
+  .panel.lobby .seats {
+    gap: 5px;
+  }
+  .panel.lobby:not(.soloLobby) {
+    --space: 5px;
+    gap: 5px;
+  }
+  .lobby .goalText {
+    line-height: 1.35;
+  }
+}
+@media (max-height: 630px) and (orientation: portrait) {
+  .cupScore + .board .answers {
+    min-height: 111px;
+  }
+  .cupScore + .board .stem > .art {
+    width: 47px;
+  }
+  .cupScore + .board .instruction {
+    font-size: 18px;
+    --owl: 42px;
+  }
+  .cupScore + .board .correction {
+    font-size: 13px;
+  }
+  .cupScore + .board .cupEarned {
+    font-size: 14px;
+  }
+  .cupScore + .board .stem > bdi {
+    font-size: 16px;
+  }
+  .panel.lobby .roomLinks button {
+    font-size: 11px;
+    min-height: 39px;
+  }
+  .lobby:not(.soloLobby) .ladderConfig .cupTime button {
+    min-height: 37px;
+  }
+}
+@media (min-width: 680px) and (max-height: 540px) {
+  .panel.lobby .seats button {
+    min-height: 47px;
+    padding-block: 3px;
+  }
+  .panel.lobby .seats .portrait {
+    width: 30px;
+  }
+  .panel.lobby .panelTitle .owl {
+    width: 42px;
+  }
+  .panel.lobby .panelTitle h1 {
+    font-size: 24px;
+  }
+  .panel.lobby .roomLinks button {
+    min-height: 39px;
+    padding: 3px;
+  }
+  .panel.lobby .goalText {
+    font-size: 12px;
+    line-height: 1.35;
+  }
+  .panel.lobby .matchSetup .cupCover::before {
+    mask-image: linear-gradient(90deg, black 28%, transparent 56%);
+  }
+}

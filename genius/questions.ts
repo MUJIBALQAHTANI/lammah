@@ -1,4 +1,6 @@
 import { type Word, words, byCat, letterWord, byId, titles } from './catalog'
+import { CUP, stageAt, cupSize } from './challenges'
+import { riddles, clueWords } from './riddles'
 export type Config = { mode: number; cat: number; level: number; seconds: number; count: number }
 export const defaults: Config = { mode: 1, cat: 29, level: 1, seconds: 60, count: 10 }
 export const size = (level: number) => Math.min(4, level + 2)
@@ -125,8 +127,15 @@ const key = (t: Tile) => t.text?.toLowerCase() || '@' + t.art
 export function build(w: Word, form: string, l: number): Task {
   const n = size(l),
     cat = byCat[w.cat]
-  const distract = (pool: Word[], test = (q: Word) => true) =>
-    mix(pool.filter((q) => w !== q && q.en !== w.en && test(q))).slice(0, n - 1)
+  const distract = (pool: Word[], test = (q: Word) => true) => {
+    const candidates = mix(pool.filter((q) => w !== q && q.en !== w.en && test(q)))
+    // Prefer familiar distractors for new readers. At higher levels favour
+    // words close in spelling length to avoid giving the answer away.
+    if (l < 2) candidates.sort((a, b) => Number(a.level > l + 1) - Number(b.level > l + 1))
+    else if (l === 3)
+      candidates.sort((a, b) => Math.abs(w.en.length - a.en.length) - Math.abs(w.en.length - b.en.length))
+    return candidates.slice(0, n - 1)
+  }
   function choose(
     title: string,
     stem: Tile,
@@ -148,6 +157,10 @@ export function build(w: Word, form: string, l: number): Task {
   }
   const other = () => distract(cat)
   const related = () => distract(cat, illustrated)
+  if (form === 'clue') {
+    const entry = riddles.get(w)!
+    return choose('اختر الكلمة بالإنجليزية', txt(entry.text), txt(w.en), mix(entry.others).map(txt))
+  }
   if (form === 'action') {
     const line = actionLines[w.en]
     return choose(
@@ -362,6 +375,7 @@ export function forms(w: Word) {
     if (+w.ar > 0) f.push('next', 'plus')
     if (+w.ar < 100) f.push('before', 'minus')
   }
+  if (riddles.has(w)) f.push('clue')
   if (w.cat === 16 && actionLines[w.en]) f.push('action')
   if (w.opposite) f.push('opposite', 'match')
   if (w.cat === 20 && situations.some((a) => a[2] === w.en)) f.push('reply')
@@ -369,7 +383,47 @@ export function forms(w: Word) {
   if (scenes.some((a) => a[2] === w.art)) f.push('sentence')
   return f
 }
+// One shared twelve-question draw. Every player sees the same forms in the
+// same order. Reserve the two riddle targets first to avoid repeating a word.
+function cupDeck() {
+  const rounds: Task[] = []
+  return () => {
+    if (!rounds.length) {
+      const taken = new Set<string>()
+      const pick = (from: Word[]) => {
+        const w = sample(from.filter((a) => !taken.has(a.say)))
+        taken.add(w.say)
+        return w
+      }
+      const last = pick(clueWords)
+      const clue = pick(clueWords.filter((x) => x.cat !== last.cat))
+      const easy = defaultsByLevel(0),
+        middle = visual.filter((x) => x.level === 2)
+      const subjects = mix([1, 2, 5, 8, 9, 10, 11])
+      const familiar = subjects.slice(-3).reverse()
+      const task = (w: Word, form: string) => rounds.push(build(w, form, stageAt(rounds.length)))
+      task(pick(easy.filter((x) => x.cat === familiar[0])), 'picture')
+      task(pick(easy.filter((x) => x.cat === familiar[1])), 'listen')
+      task(pick(easy.filter((x) => x.cat === familiar[2])), 'label')
+      task(pick(byCat[0].slice(0, 9)), 'picture')
+      task(pick(middle), 'english')
+      task(pick(middle.filter((x) => x.cat !== 4)), 'listen')
+      task(
+        pick(spelling.filter((w) => w.level <= 2 && w.en.length >= 4 && w.en.length <= 6 && illustrated(w))),
+        'gap',
+      )
+      task(pick(middle), 'label')
+      task(pick(byCat[16].filter((w) => !!actionLines[w.en])), 'action')
+      task(clue, 'clue')
+      task(pick(spelling.filter((w) => w.en.length >= 8 && illustrated(w))), 'gap')
+      task(last, 'clue')
+      if (rounds.length !== cupSize) throw Error('Invalid cup length')
+    }
+    return rounds.shift()!
+  }
+}
 export function deck(c: Config) {
+  if (c.mode === CUP) return cupDeck()
   const l = c.level,
     group = c.mode === 4 ? 29 : c.cat
   let pool = byCat[group].length ? byCat[group] : defaultsByLevel(l)
@@ -378,10 +432,23 @@ export function deck(c: Config) {
   if (group === 28) pool = words.filter((w) => scenes.some((s) => s[2] === w.art))
   if (group === 25) pool = visual.filter((w) => [0, 1, 2, 5, 11, 13].includes(w.cat))
   if (group === 24) pool = pool.concat(byCat[3], byCat[18])
-  if (group === 4) pool = pool.filter((w) => w.level <= l + 1)
+  if (group < 22 || group === 27) {
+    const graded = pool.filter((w) => w.level <= l + 1)
+    if (graded.length >= 4) pool = graded
+  }
+  if (l >= 2 && (group < 22 || group === 29 || group === 27)) {
+    const advanced = pool.filter((w) => w.level >= l)
+    if (advanced.length >= 6) pool = advanced
+  }
+  let puzzles: Word[] = []
   let bag: Word[] = [],
     prev = ''
   return (): Task => {
+    if (group === 29 && l === 3 && prev !== 'clue' && Math.random() < 0.38) {
+      if (!puzzles.length) puzzles = mix(clueWords)
+      prev = 'clue'
+      return build(puzzles.pop()!, prev, l)
+    }
     if (!bag.length) bag = mix(pool)
     const w = bag.pop()!
     let fs =
@@ -401,7 +468,8 @@ export function deck(c: Config) {
                     ? ['initial', 'letterPic', 'lower', 'hear']
                     : w.cat === 18
                       ? ['opposite', 'match']
-                      : forms(w).filter((f) => !['match', 'sentence'].includes(f))
+                      : forms(w).filter((f) => !['match', 'sentence'].includes(f) && (f !== 'clue' || l >= 2))
+    if (l === 3 && group < 22 && riddles.has(w)) fs = ['clue', 'clue', 'english', 'hear']
     if (group === 20 && fs.includes('reply')) fs = ['reply']
     if (group === 16 && fs.includes('action') && l > 1) fs = ['action', 'hear', 'english']
     if (!l && illustrated(w) && group < 22)

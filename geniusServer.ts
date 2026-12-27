@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 import type { WebSocket } from 'ws'
 import { type Config, defaults, deck, mix, visual, type Task, type Tile } from './genius/questions'
 import { words, byCat } from './genius/catalog'
+import { CUP, cupConfig, cupSize, cupTimes, stageAt } from './genius/challenges'
 
 type Member = {
   id: string
@@ -19,6 +20,8 @@ type Member = {
 }
 type Run = {
   right: number
+  points: number
+  splits: number[]
   wrong: number
   streak: number
   best: number
@@ -40,6 +43,14 @@ type Run = {
 const peers = new Map<string, Member>(),
   sessions = new WeakMap<WebSocket, Member>()
 export function compare(a: any, b: any, mode: number) {
+  if (mode === CUP)
+    return (
+      b.points - a.points ||
+      b.right - a.right ||
+      a.wrong - b.wrong ||
+      (a.finish || Infinity) - (b.finish || Infinity) ||
+      0
+    )
   if (mode === 3)
     return (
       Number(!a.finish) - Number(!b.finish) ||
@@ -51,14 +62,16 @@ export function compare(a: any, b: any, mode: number) {
   return b.right - a.right || a.wrong - b.wrong || a.last - b.last
 }
 const valid = (c: Config) =>
-  c &&
-  Number.isInteger(c.cat) &&
-  c.cat >= 0 &&
-  c.cat < 30 &&
-  [0, 1, 2, 3, 4, 5].includes(c.mode) &&
-  [0, 1, 2, 3].includes(c.level) &&
-  [30, 60, 90, 120].includes(c.seconds) &&
-  [5, 10, 15, 20].includes(c.count)
+  c?.mode === CUP
+    ? c.level === 0 && c.cat === 29 && c.count === cupSize && cupTimes.includes(c.seconds)
+    : c &&
+      Number.isInteger(c.cat) &&
+      c.cat >= 0 &&
+      c.cat < 30 &&
+      [0, 1, 2, 3, 4, 5].includes(c.mode) &&
+      [0, 1, 2, 3].includes(c.level) &&
+      [30, 60, 90, 120].includes(c.seconds) &&
+      [5, 10, 15, 20].includes(c.count)
 const publicId = (p: Member) => ({ id: p.id, name: p.name, pic: p.pic })
 const deliver = (w: WebSocket | undefined, data: any) => {
   if (w?.readyState === 1 && w.bufferedAmount < 100000) w.send(JSON.stringify(data))
@@ -142,8 +155,9 @@ export class Race {
     this.next = deck(this.config)
     this.questions = []
     const c = this.config
-    if (c.mode !== 3 && !this.adapt) this.questions = Array.from({ length: 5 }, () => this.next())
-    const sounds = this.questions.flatMap((q) => (q.card.voice ? [q.card.voice] : []))
+    if (c.mode !== 3 && !this.adapt)
+      this.questions = Array.from({ length: c.mode === CUP ? cupSize : 5 }, () => this.next())
+    const sounds = this.questions.slice(0, 5).flatMap((q) => (q.card.voice ? [q.card.voice] : []))
     this.warmup = sounds.length
       ? mix([
           ...new Set([
@@ -169,6 +183,8 @@ export class Race {
       p.loaded = false
       p.progress = {
         right: 0,
+        points: 0,
+        splits: [0, 0, 0],
         wrong: 0,
         streak: 0,
         best: 0,
@@ -206,6 +222,13 @@ export class Race {
           return {
             ...publicId(p),
             right: r.right,
+            ...(c.mode === CUP
+              ? {
+                  points: r.points,
+                  stage: stageAt(r.index),
+                  ...(this.phase === 'result' ? { splits: r.splits } : {}),
+                }
+              : {}),
             wrong: r.wrong,
             best: r.best,
             last: r.last,
@@ -296,6 +319,15 @@ export class Race {
         pick: b.pick,
         card: task.card,
       }
+      if (c.mode === CUP) {
+        const stage = stageAt(r.index)
+        r.feedback.earned = ok ? stage + 1 : 0
+        if (ok) {
+          r.points += stage + 1
+          r.splits[stage]++
+        }
+        r.level = stageAt(r.index + 1)
+      }
       if (c.mode !== 5 || ok) {
         r.index++
         r.task = undefined
@@ -320,7 +352,7 @@ export class Race {
     r.lock = t + (c.mode === 3 ? 790 : r.feedback.ok ? 850 : 1650)
     if (
       (c.mode === 0 && r.right >= c.count) ||
-      (c.mode === 2 && r.index >= c.count) ||
+      ([2, CUP].includes(c.mode) && r.index >= c.count) ||
       (c.mode === 3 && r.pairs.length === this.tiles.length)
     )
       r.finish = t
@@ -351,7 +383,7 @@ export class Race {
         count: mode === 2 && count === 5 ? 10 : count,
         seconds,
       }
-      this.adapt = this.solo && b.adapt === true
+      this.adapt = mode !== CUP && this.solo && b.adapt === true
       for (const m of this.seats) m.ready = false
     }
     if (b.op === 'start' && this.seats.every((m) => m.ws && (m === p || m.ready))) this.begin(t)
@@ -361,6 +393,7 @@ export class Race {
     const active = this.phase === 'play',
       result = this.phase === 'result'
     const data = {
+      cupAvailable: true,
       solo: this.solo,
       adapt: this.adapt,
       phase: this.phase,
@@ -413,6 +446,7 @@ export class Race {
           r.block = block
           const pool: string[] = []
           for (let i = 5 + block * 4; i < 9 + block * 4; i++) {
+            if (this.config.mode === CUP && i >= cupSize) break
             const task = (this.questions[i] ??= this.next())
             if (task.card.voice) pool.push(task.card.voice)
           }
@@ -435,7 +469,7 @@ export class Race {
         upcoming,
         me: m.id,
         queue: this.queue.indexOf(m) + 1,
-        level: r?.level,
+        level: r && this.config.mode === CUP ? stageAt(r.index - (r.feedback ? 1 : 0)) : r?.level,
         card,
         token,
         feedback,
@@ -452,6 +486,7 @@ function census() {
   for (const ws of visitors)
     deliver(ws, {
       presence: {
+        cupAvailable: true,
         players,
         watchers,
         total:
@@ -542,7 +577,11 @@ export function genius(ws: WebSocket, b: any) {
     if (b.join === 'seat' && !p.seat && p.room === hall && !b.resume) {
       const first = !hall.seats.length && hall.phase === 'lobby'
       hall.seat(p)
-      if (first && valid(b.config)) hall.config = { ...defaults, level: Math.min(1, b.config.level) }
+      if (first && valid(b.config))
+        hall.config =
+          b.config.mode === CUP
+            ? { ...cupConfig, seconds: b.config.seconds }
+            : { ...defaults, level: b.config.level }
     }
     if (
       b.join === 'seat' &&

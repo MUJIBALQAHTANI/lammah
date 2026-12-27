@@ -388,7 +388,7 @@ progress::-moz-progress-bar {
   width: clamp(70px, 11dvh, 122px);
   aspect-ratio: 1;
   border-radius: 50%;
-  background: url(/lammah/g/poses.webp) 0 0/300%;
+  background: url(/lammah/g/poses.webp?v=cup) 0 0/300%;
   border: 2px solid #ffd46b;
   box-shadow: 0 0 23px #664fffaa;
   animation: float 3.6s infinite ease-in-out;

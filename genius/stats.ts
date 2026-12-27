@@ -10,6 +10,8 @@ const empty = () => ({
   badges: [],
   stars: 0,
   wins: 0,
+  cupBest: 0,
+  cupPlays: 0,
   streak: 0,
   max: 0,
   listen: 0,
@@ -92,7 +94,11 @@ export function record(id: string, event: any) {
       if (event.rivals === 3) s.four = true
     }
     if (!event.training && r.right >= 5 && !r.wrong) s.perfect = true
-    s.best[event.code] = Math.max(r.right, s.best[event.code] || 0)
+    if (r.points != null) {
+      s.cupBest = Math.max(r.points, s.cupBest)
+      if (r.right + r.wrong === 12) s.cupPlays++
+    }
+    s.best[event.code] = Math.max(r.points ?? r.right, s.best[event.code] || 0)
   }
   const count = Object.keys(s.seen).length,
     all = (i: number) => byCat[i].every((w) => s.known[w.id] >= 3)

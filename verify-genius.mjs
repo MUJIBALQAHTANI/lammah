@@ -97,6 +97,39 @@ for (let cat = 0; cat < 30; cat++)
       assert(q.card.options.length >= 2)
     }
   }
+assert(count.clue >= 60)
+for (const cat of [1, 2, 5, 8, 9, 10, 11, 29]) {
+  for (const level of [0, 1, 2, 3]) {
+    const take = deck({ ...defaults, cat, level })
+    for (let i = 0; i < 60; i++) {
+      const q = take()
+      if (level < 2) assert(q.word.level <= level + 1 && q.form !== 'clue')
+      if (level === 3 && q.form !== 'clue') assert(q.word.level >= 3)
+    }
+  }
+}
+for (const file of ['gems.webp', 'cup.webp', 'readex-pro.woff2', 'nunito.woff2']) validFile(file)
+for (let i = 0; i < 200; i++) {
+  const take = deck({ mode: 6, count: 12, level: 0, seconds: 120, cat: 29 })
+  const draw = Array.from({ length: 12 }, take)
+  assert.equal(new Set(draw.map((q) => q.word.say)).size, 12)
+  assert.equal(draw.filter((q) => q.form === 'clue').length, 2)
+  for (const [index, q] of draw.entries()) {
+    verifyVoice(q)
+    assert.equal(q.card.kind, 'pick')
+    assert.equal(q.card.options.length, 2 + Math.floor(index / 4))
+    if (q.form === 'clue') {
+      assert.equal(q.card.options[q.key[0]].text, q.word.en)
+      assert(
+        !q.card.stem.text
+          .toLowerCase()
+          .split(/[^a-z]+/)
+          .includes(q.word.en.toLowerCase()),
+        q.word.en,
+      )
+    }
+  }
+}
 const digest = createHash('sha256')
   .update(
     JSON.stringify(words.map((w) => [w.id, w.en, w.ar, w.cat, w.art, w.example, w.meaning, w.say, w.level])),

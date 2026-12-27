@@ -1,9 +1,11 @@
 import { useState, useEffect } from 'react'
-import { words, byCat, titles, levels, letterWord, type Word } from './catalog'
+import { words, byCat, titles, letterWord, type Word } from './catalog'
 import { build, forms, mix, illustrated } from './questions'
 import { review, mastered, badges, stages } from './stats'
 import { teach, call, respond, hush, fx, replayWord, playLabel } from './audio'
 import { Owl, Icon, Art, Board, Worlds } from './Board'
+import { Difficulty } from './Cup'
+import { levelName } from './challenges'
 import { Mark } from './Marks'
 const hints = [
   'أجب عن سؤال واحد إجابة صحيحة',
@@ -59,6 +61,15 @@ export function Achievements({ stats: s, go }: any) {
         {mastered(s).length} كلمة متقنة · {Object.keys(s.lessons).length} درس · أفضل نتيجة{' '}
         {Math.max(0, ...(Object.values(s.best) as number[]))}
       </p>
+      <div className="cupMemory">
+        <Mark name="trophy" size={30} />{' '}
+        <span>
+          كأس العباقرة<small>أكملت {s.cupPlays} بطولة</small>
+        </span>{' '}
+        <strong>
+          أفضل رصيد <bdi dir="ltr">{s.cupBest} / 24</bdi>
+        </strong>
+      </div>
       <h3>
         أوسمتي　
         <bdi dir="ltr">
@@ -101,7 +112,7 @@ export function Learn({ name, stats, log, initial, choose }: any) {
     [pool, P] = useState<Word[]>([]),
     [quiz, Q] = useState<any>(),
     [fb, F] = useState<any>(),
-    [level, L] = useState(Number(localStorage.genLevel) || 0)
+    [level, L] = useState(Math.min(3, Math.max(0, parseInt(localStorage.genLevel) || 0)))
   const group: Word[] =
     cat === -2
       ? review(stats)
@@ -139,9 +150,10 @@ export function Learn({ name, stats, log, initial, choose }: any) {
   }, [cat, index >= 0, !!quiz, quiz?.done])
   function question(a: Word[], i = 0, right = 0, l = level) {
     const target = a[i % a.length]
-    let fs = forms(target).filter((f) => !['true', 'yes', 'sentence'].includes(f))
+    let fs = forms(target).filter((f) => !['true', 'yes', 'sentence'].includes(f) && (f !== 'clue' || l >= 2))
     if (illustrated(target))
       fs = ['label', 'listen', 'match', ...(fs.includes('gap') ? ['gap', 'first'] : []), 'picture']
+    if (l === 3 && forms(target).includes('clue')) fs = ['clue', 'english', 'hear']
     const step = (i + (stats.known[target.id] || 0) + (stats.tried?.[target.id] || 0)) % fs.length
     Q({ pool: a, i, right, l, id: crypto.randomUUID(), task: build(target, fs[step], l) })
     F(null)
@@ -214,7 +226,7 @@ export function Learn({ name, stats, log, initial, choose }: any) {
         ) : (
           <>
             <p>
-              {levels[quiz.l]} · <bdi dir="ltr">{quiz.i + 1} / 5</bdi>
+              {levelName(quiz.l)} · <bdi dir="ltr">{quiz.i + 1} / 5</bdi>
             </p>
             <Board
               key={quiz.id}
@@ -386,22 +398,13 @@ export function Learn({ name, stats, log, initial, choose }: any) {
       <button className="gold" onClick={() => visit(-4)}>
         اختبرني في الكلمات التي تعلّمتها
       </button>
-      <label className="levelChoice">
-        مستوى البداية
-        <select
-          value={level}
-          onChange={(e) => {
-            L(+e.target.value)
-            localStorage.genLevel = e.target.value
-          }}
-        >
-          {levels.map((l, i) => (
-            <option key={l} value={i}>
-              {l}
-            </option>
-          ))}
-        </select>
-      </label>
+      <Difficulty
+        level={level}
+        select={(v) => {
+          L(v)
+          localStorage.genLevel = String(v)
+        }}
+      />
       <Worlds stats={stats} select={visit} />
     </div>
   )

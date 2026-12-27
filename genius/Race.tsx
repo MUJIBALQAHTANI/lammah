@@ -1,6 +1,8 @@
 import { useEffect, useLayoutEffect, useState, useRef } from 'react'
 import { Portrait } from '../app/Portrait'
-import { levels, titles, modes, words, byId, artFor } from './catalog'
+import { titles, modes, words, byId, artFor } from './catalog'
+import { CUP, cupConfig, cupTimes, levelName } from './challenges'
+import { Difficulty, Steps, difficultyNote } from './Cup'
 import { defaults } from './questions'
 import { Mark } from './Marks'
 import { RaceHud, Results, Stage, colors } from './RaceView'
@@ -21,7 +23,7 @@ async function launch(i: number) {
       (async () => {
         for (let tries = 0; tries < 3; tries++) {
           const im = new Image()
-          im.src = '/lammah/g/' + i + '.webp'
+          im.src = '/lammah/g/' + i + '.webp?v=cup'
           try {
             await im.decode()
             return true
@@ -70,13 +72,28 @@ function Lobby({ s, act, stats, notify }: any) {
   const c = s.config,
     me = s.seats.find((m: any) => m.id === s.me),
     cap = s.leader === s.me
+  const inCup = c.mode === CUP
+  const lastRound = useRef<any>(null)
+  const toggleCup = (toCup: boolean) => {
+    if (toCup === inCup) return
+    void fx('pick')
+    if (toCup) lastRound.current = { config: c, adapt: s.adapt }
+    act(
+      'settings',
+      toCup
+        ? { config: cupConfig, adapt: false }
+        : (lastRound.current ?? {
+            config: { ...defaults, level: Math.min(3, Math.max(0, parseInt(localStorage.genLevel) || 0)) },
+          }),
+    )
+  }
   const edit = (patch: any, adapt = s.adapt) => {
     const config = { ...c, ...patch }
     if ('level' in patch) localStorage.genLevel = String(config.level)
     if (patch.mode !== undefined && patch.mode !== 3 && c.cat === 26) config.cat = 29
     if (patch.mode === 4) config.cat = 29
     if (patch.cat !== undefined && c.mode === 4 && patch.cat !== 29) config.mode = 1
-    act('settings', { config, adapt })
+    act('settings', { config, adapt: 'level' in patch || [3, 5].includes(config.mode) ? false : adapt })
   }
   const pending = s.seats.filter((p: any) => p.id !== s.leader && (!p.ready || !p.online))
   const description = [
@@ -86,6 +103,7 @@ function Lobby({ s, act, stats, notify }: any) {
     'اكتشف الأزواج بأقل عدد من المحاولات.',
     'أسئلة متنوعة من أكثر من عالم في سباق واحد.',
     'جرّب وأعد المحاولة بلا وقت ولا خسارة.',
+    '٤ أسئلة بكل مرحلة. أعلى رصيد من ٢٤ نقطة يفوز.',
   ][c.mode]
   const join = () => act('seat')
   const showWorlds = (open: boolean) => {
@@ -180,64 +198,107 @@ function Lobby({ s, act, stats, notify }: any) {
           </div>
         </>
       )}
-      <button className="chooseCat" disabled={!me} onClick={() => showWorlds(true)}>
-        <span className="worldMark">
-          <Art code={artFor[c.cat]} />
-        </span>
-        <span>
-          <small>{cap ? 'اختر القسم' : me ? 'اقترح قسمًا' : 'القسم'}</small>
-          {titles[c.cat]}
-        </span>
-        {me && <Mark name="next" size={20} />}
-      </button>
-      {cap ? (
-        <div className="settings">
-          <Setting
-            title="نمط السباق"
-            options={modes}
-            value={c.mode}
-            update={(mode: number) => edit({ mode })}
-          />
-          <Setting
-            title="المستوى"
-            options={levels}
-            value={c.level}
-            update={(level: number) => edit({ level })}
-          />
-          {c.mode !== 5 && (
-            <Setting
-              title="المدة بالثواني"
-              options={[30, 60, 90, 120]}
-              value={c.seconds}
-              update={(seconds: number) => edit({ seconds })}
-            />
-          )}
-          {(c.mode === 0 || c.mode === 2) && (
-            <Setting
-              title={c.mode === 0 ? 'هدف الإجابات' : 'عدد الأسئلة'}
-              options={c.mode === 0 ? [5, 10, 15, 20] : [10, 15, 20]}
-              value={c.count}
-              update={(count: number) => edit({ count })}
-            />
-          )}
-          {s.solo && c.mode !== 3 && c.mode !== 5 && (
-            <label className="autoLevel">
-              <input type="checkbox" checked={s.adapt} onChange={() => edit({}, !s.adapt)} /> مستوى تلقائي
-            </label>
-          )}
-        </div>
-      ) : (
-        <p>
-          {modes[c.mode]} · {levels[c.level]} {c.mode !== 5 && ' · ' + c.seconds + ' ث'}
-          {[0, 2].includes(c.mode) && ' · ' + c.count + ' أسئلة'}
-        </p>
-      )}
+      <div className="matchSetup">
+        {s.cupAvailable && cap && (
+          <div className="formatSwitch" role="group" aria-label="نوع المسابقة">
+            <button aria-pressed={!inCup} onClick={() => toggleCup(false)}>
+              <Mark name="flag" size={20} />
+              جولة واحدة
+            </button>
+            <button aria-pressed={inCup} onClick={() => toggleCup(true)}>
+              <Mark name="trophy" size={20} />
+              كأس العباقرة
+            </button>
+          </div>
+        )}
+        {inCup ? (
+          <div className="ladderConfig">
+            <div className="cupCover">
+              <strong>كأس العباقرة</strong>
+              <span>٣ مراحل · ١٢ سؤالًا</span>
+              {stats.cupBest > 0 && <small>أفضل رصيد لك {stats.cupBest} من ٢٤</small>}
+            </div>
+            <Steps />
+            <div className="cupTime">
+              <strong>وقت البطولة</strong>
+              {cupTimes.map((sec) => (
+                <button
+                  key={sec}
+                  disabled={!cap}
+                  aria-pressed={sec === c.seconds}
+                  onClick={() => {
+                    if (sec !== c.seconds) edit({ seconds: sec })
+                  }}
+                >
+                  {sec} ث
+                </button>
+              ))}
+            </div>
+          </div>
+        ) : (
+          <>
+            <Difficulty level={c.level} select={cap ? (level) => edit({ level }) : undefined} />
+            <button className="chooseCat" disabled={!me} onClick={() => showWorlds(true)}>
+              <span className="worldMark">
+                <Art code={artFor[c.cat]} />
+              </span>
+              <span>
+                <small>{cap ? 'اختر القسم' : me ? 'اقترح قسمًا' : 'القسم'}</small>
+                {titles[c.cat]}
+              </span>
+              {me && <Mark name="next" size={20} />}
+            </button>
+            {cap ? (
+              <div className="settings">
+                <Setting
+                  title="نمط السباق"
+                  options={modes.slice(0, CUP)}
+                  value={c.mode}
+                  update={(mode: number) => edit({ mode })}
+                />
+
+                {c.mode !== 5 && (
+                  <Setting
+                    title="المدة بالثواني"
+                    options={[30, 60, 90, 120]}
+                    value={c.seconds}
+                    update={(seconds: number) => edit({ seconds })}
+                  />
+                )}
+                {(c.mode === 0 || c.mode === 2) && (
+                  <Setting
+                    title={c.mode === 0 ? 'هدف الإجابات' : 'عدد الأسئلة'}
+                    options={c.mode === 0 ? [5, 10, 15, 20] : [10, 15, 20]}
+                    value={c.count}
+                    update={(count: number) => edit({ count })}
+                  />
+                )}
+                {s.solo && c.mode !== 3 && c.mode !== 5 && (
+                  <label className="autoLevel">
+                    <input type="checkbox" checked={s.adapt} onChange={() => edit({}, !s.adapt)} /> مستوى
+                    تلقائي
+                  </label>
+                )}
+              </div>
+            ) : (
+              <p>
+                {modes[c.mode]} · {levelName(c.level)} {c.mode !== 5 && ' · ' + c.seconds + ' ث'}
+                {[0, 2].includes(c.mode) && ' · ' + c.count + ' أسئلة'}
+              </p>
+            )}
+          </>
+        )}
+      </div>
       <p className="goalText">
-        {cap && pending.length ? 'ننتظر جاهزية ' + pending.map((p: any) => p.name).join('، ') : description}
+        {cap && pending.length
+          ? 'ننتظر جاهزية ' + pending.map((p: any) => p.name).join('، ')
+          : inCup
+            ? description
+            : difficultyNote(c.level, c.mode, c.cat) + ' · ' + description}
       </p>
       {cap ? (
         <button className="gold start" disabled={!!pending.length} onClick={() => act('start')}>
-          <Mark name="play" size={18} /> بدء الجولة
+          <Mark name="play" size={18} /> {inCup ? 'ابدأ البطولة' : 'بدء الجولة'}
         </button>
       ) : me ? (
         <button className="gold ready" onClick={() => act('ready', { value: !me.ready })}>
@@ -270,7 +331,7 @@ function Lobby({ s, act, stats, notify }: any) {
     </div>
   )
 }
-export function Race({ name, pic, id, join, cat, go, stats, log, notify, setCompeting }: any) {
+export function Race({ name, pic, id, join, cat, cup, go, stats, log, notify, setCompeting }: any) {
   const [s, State] = useState<any>(),
     [online, Online] = useState(false),
     [clock, Clock] = useState(0)
@@ -305,12 +366,14 @@ export function Race({ name, pic, id, join, cat, go, stats, log, notify, setComp
           secret,
           join,
           resume,
-          config: {
-            ...defaults,
-            cat,
-            mode: join === 'solo' && cat !== 29 ? (cat === 26 ? 3 : 5) : defaults.mode,
-            level: Math.min(3, Math.max(0, Number(localStorage.genLevel) || 0)),
-          },
+          config: cup
+            ? cupConfig
+            : {
+                ...defaults,
+                cat,
+                mode: join === 'solo' && cat !== 29 ? (cat === 26 ? 3 : 5) : defaults.mode,
+                level: Math.min(3, Math.max(0, Number(localStorage.genLevel) || 0)),
+              },
         })
       }
       ws.onmessage = (e) => {
@@ -328,7 +391,7 @@ export function Race({ name, pic, id, join, cat, go, stats, log, notify, setComp
           return
         }
         if (!a.phase) return
-        sessionStorage.activeG = JSON.stringify({ name, pic, join, id, cat })
+        sessionStorage.activeG = JSON.stringify({ name, pic, join, id, cat, cup: a.config.mode === CUP })
         attempt = 0
         resume = true
         Online(true)
@@ -389,6 +452,13 @@ export function Race({ name, pic, id, join, cat, go, stats, log, notify, setComp
   const code = c ? [c.mode, c.level, c.cat, c.seconds, c.count].join(':') : ''
   const feedback = s?.feedback
   const batch = s?.upcoming?.join('|')
+  const stage = phase === 'play' && c?.mode === CUP && me ? s.level : undefined
+  const previousStage = useRef<number | undefined>(undefined)
+  useEffect(() => {
+    if (stage !== undefined && previousStage.current !== undefined && stage > previousStage.current)
+      void fx('launch')
+    previousStage.current = stage
+  }, [stage])
   useEffect(() => {
     if (phase !== 'lobby' || !me) return
     const timer = window.setTimeout(() => call('جاهزين يا عباقرة؟'), 3400)
@@ -465,7 +535,7 @@ export function Race({ name, pic, id, join, cat, go, stats, log, notify, setComp
             player.name,
             player.right,
             player.wrong,
-            !!score && prev.current > 0 && player.right > prev.current,
+            !!score && prev.current > 0 && (player.points ?? player.right) > prev.current,
             c.mode === 5,
           )
       } else if (winners.length === 1) call('مبروك يا', winners[0].name, 'win')

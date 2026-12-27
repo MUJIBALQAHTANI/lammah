@@ -109,7 +109,7 @@ export function Art({ code }: { code: string }) {
     <span
       className="art"
       style={{
-        backgroundImage: 'url(/lammah/g/' + sheet + '.webp)',
+        backgroundImage: 'url(/lammah/g/' + sheet + '.webp?v=cup)',
         backgroundPosition: (i % 5) * 25 + '% ' + Math.floor(i / 5) * 25 + '%',
       }}
     />
@@ -121,10 +121,17 @@ export const Icon = ({ n }: { n: number }) => (
   </span>
 )
 export function TileView({ tile }: { tile: Tile }) {
+  // Bound the size by the longest unbroken word in its own answer tile.
+  const longest = Math.max(1, ...(tile.text || '').split(/\s+/).map((part) => part.length))
+  const fit = longest > 6 ? ({ '--fit': 148 / longest + 'cqw' } as React.CSSProperties) : undefined
   return (
     <>
       {tile.art && <Art code={tile.art} />}
-      {tile.text && <bdi dir={/[a-z]/i.test(tile.text) ? 'ltr' : 'auto'}>{tile.text}</bdi>}
+      {tile.text && (
+        <bdi style={fit} dir={/[a-z]/i.test(tile.text) ? 'ltr' : 'auto'}>
+          {tile.text}
+        </bdi>
+      )}
     </>
   )
 }
@@ -262,6 +269,8 @@ export function Board({
         speaking ? 'speaking' : '',
         onlyAudio ? 'audioQuestion' : '',
         card.stem.art ? 'illustrated' : '',
+        card.stem.text?.length > 26 ? 'readClue' : '',
+        card.stem.art && card.stem.text?.includes(' _ ') ? 'fillGap' : '',
       ].join(' ')}
     >
       <div className="instruction">
@@ -274,6 +283,11 @@ export function Board({
                     feedback.id.charCodeAt(0) % 4
                   ]
                 : '✕ محاولة جميلة'}
+              {feedback.earned > 0 && (
+                <em className="cupEarned" dir="ltr">
+                  +{feedback.earned}
+                </em>
+              )}
             </b>
           ) : (
             card.title
