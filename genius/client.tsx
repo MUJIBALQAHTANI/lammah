@@ -24,9 +24,13 @@ import './style.css'
 import './play.css'
 import { CupIntro, Gem } from './Cup'
 import './cup.css'
-const names = ['معجب', 'ريان', 'نايف', 'نورة', 'سارة', 'ليان', 'سلمان', 'فارس']
-const presetPhotos = [4, 7, 8, 2, 0, 1, 5, 11]
-const autoName = (pic: number) => names[presetPhotos.indexOf(pic)] ?? portraits[pic] ?? names[0]
+import { bank } from './names'
+import { NameStudio } from './NameStudio'
+import { Treasure, TreasureBanner } from './Treasure'
+import './spark.css'
+const presets = [...bank.slice(0, 3), bank[8], ...bank.slice(3, 8), ...bank.slice(9)]
+const autoName = (pic: number) =>
+  bank.slice(0, 8).find((n) => n.pic === pic)?.name ?? portraits[pic] ?? bank[0].name
 const art = ['book', 'rocket', 'flag', 'eye', 'help', 'trophy'] as const
 const tiles = ['تعلّم معي', 'العب بمفردك', 'تحدَّ أصحابك', 'شاهد المنافسة', 'كيف ألعب؟', 'إنجازاتي']
 const identity = localStorage.playerId || crypto.randomUUID()
@@ -59,8 +63,9 @@ function Genius() {
   }, [competing, pop])
   const [, refresh] = useState(0),
     first = useRef(true)
-  const id = profile(name || autoName(pic))
+  const id = profile(name.trim() || autoName(pic))
   const [stats, Stats] = useState(() => read(id))
+  const homeStats = page === 'home' ? read(id) : stats
   const timeout = useRef(0)
   const notify = (msg: string) => {
     S(msg)
@@ -71,6 +76,8 @@ function Genius() {
     Stats(record(id, event))
   }
   function go(page: string) {
+    clearTimeout(timeout.current)
+    S('')
     if (page !== 'race') {
       sessionStorage.removeItem('activeG')
       setCompeting(false)
@@ -80,21 +87,27 @@ function Genius() {
     Page(page)
     scrollTo(0, 0)
   }
+  function validPlayer(nickname: string) {
+    return /^[\p{L}\p{M}\p{N} ]{1,14}$/u.test(nickname) && /\p{L}/u.test(nickname)
+  }
+  function remember(nickname: string) {
+    N(nickname)
+    localStorage.genName = nickname
+    localStorage.lammaAvatar = String(pic)
+    localStorage['genPic:' + profile(nickname)] = String(pic)
+    Stats(read(profile(nickname)))
+  }
   function choose(i: number, category = 29, competition = false) {
     if (i === 4) {
       D('help')
       return
     }
     const nickname = name.trim() || autoName(pic)
-    if (!/^[\p{L}\p{M}\p{N} ]{1,14}$/u.test(nickname) || !/[\p{L}]/u.test(nickname))
-      return notify('اختر اسمًا قصيرًا من حروف')
-    N(nickname)
-    localStorage.genName = nickname
-    localStorage.lammaAvatar = String(pic)
-    localStorage['genPic:' + profile(nickname)] = String(pic)
-    Stats(read(profile(nickname)))
+    if (!validPlayer(nickname)) return notify('اختر اسمًا قصيرًا من حروف')
+    remember(nickname)
     fx('launch')
-    if (i === 0 || i === 5) go(i ? 'stats' : 'learn')
+    if (i === 6) go('treasure')
+    else if (i === 0 || i === 5) go(i ? 'stats' : 'learn')
     else {
       Cup(competition)
       C(category)
@@ -148,6 +161,15 @@ function Genius() {
     window.addEventListener('geniusSound', update)
     return () => window.removeEventListener('geniusSound', update)
   }, [])
+  function studio() {
+    if (!validPlayer(name.trim() || autoName(pic))) {
+      D('')
+      return notify('اختر اسمًا قصيرًا من حروف')
+    }
+    first.current = false
+    D('studio')
+    if (!prefs[0] && prefs[2]) demo(name.trim() || autoName(pic), 'hey')
+  }
   function rename(n: string) {
     N(n)
     const p = localStorage['genPic:' + profile(n)]
@@ -217,9 +239,13 @@ function Genius() {
                   autoComplete="off"
                   value={name}
                   dir="auto"
-                  placeholder="اكتب اسمك أو اختر اسمًا"
+                  placeholder="اسمك هنا"
                   onChange={(e) => rename(e.target.value)}
                 />
+                <button className="sayName" onClick={studio} aria-label="نطق اسمي">
+                  <Mark name="phones" size={22} />
+                  <span>نطق اسمي</span>
+                </button>
                 <button onClick={() => D('names')}>أسماء</button>
               </div>
               <div className="presence">
@@ -242,28 +268,31 @@ function Genius() {
                   'نتصل بالساحة…'
                 )}
               </div>
-              {presence?.cupAvailable && (
-                <button
-                  className="cupBanner"
-                  onClick={() => {
-                    void fx('pick')
-                    D('cup')
-                  }}
-                >
-                  <span className="cupGems">
-                    {[0, 1, 2].map((i) => (
-                      <Gem key={i} i={i} />
-                    ))}
-                  </span>
-                  <span>
-                    <strong>كأس العباقرة</strong>
-                    <small>سهل · متوسط · صعب</small>
-                  </span>
-                  <span className="playCup">
-                    <Mark name="play" size={22} />
-                  </span>
-                </button>
-              )}
+              <div className="featured">
+                <TreasureBanner stats={homeStats} onClick={() => choose(6)} />
+                {presence?.cupAvailable && (
+                  <button
+                    className="cupBanner"
+                    onClick={() => {
+                      void fx('pick')
+                      D('cup')
+                    }}
+                  >
+                    <span className="cupGems">
+                      {[0, 1, 2].map((i) => (
+                        <Gem key={i} i={i} />
+                      ))}
+                    </span>
+                    <span>
+                      <strong>كأس العباقرة</strong>
+                      <small>سهل · متوسط · صعب</small>
+                    </span>
+                    <span className="playCup">
+                      <Mark name="play" size={22} />
+                    </span>
+                  </button>
+                )}
+              </div>
               <div className="choices">
                 {tiles.map((x, i) => (
                   <button key={x} onClick={() => choose(i)}>
@@ -276,6 +305,8 @@ function Genius() {
               <small>✦　ألعاب معجب　✦</small>
             </div>
           </div>
+        ) : page === 'treasure' ? (
+          <Treasure {...{ stats, log, name, go }} />
         ) : page === 'stats' ? (
           <Achievements stats={stats} go={go} />
         ) : page === 'race' ? (
@@ -293,17 +324,19 @@ function Genius() {
           ref={modal}
           className="shade"
           aria-label={
-            pop === 'cup'
-              ? 'كأس العباقرة'
-              : pop === 'sound'
-                ? 'إعدادات الصوت'
-                : pop === 'avatar'
-                  ? 'تغيير الصورة'
-                  : pop === 'leave'
-                    ? 'مغادرة السباق'
-                    : pop === 'names'
-                      ? 'اختر اسمًا'
-                      : 'كيف ألعب؟'
+            pop === 'studio'
+              ? 'نطق اسمي'
+              : pop === 'cup'
+                ? 'كأس العباقرة'
+                : pop === 'sound'
+                  ? 'إعدادات الصوت'
+                  : pop === 'avatar'
+                    ? 'تغيير الصورة'
+                    : pop === 'leave'
+                      ? 'مغادرة السباق'
+                      : pop === 'names'
+                        ? 'اختر اسمًا'
+                        : 'كيف ألعب؟'
           }
           onCancel={() => D('')}
           onClick={() => D('')}
@@ -312,9 +345,18 @@ function Genius() {
             <button className="close" aria-label="إغلاق" onClick={() => D('')}>
               <Mark name="close" size={19} />
             </button>
-            {pop === 'cup' ? (
+            {pop === 'studio' ? (
+              <NameStudio
+                name={name.trim() || autoName(pic)}
+                done={(msg) => {
+                  if (page === 'home') remember(name.trim() || autoName(pic))
+                  D('')
+                  notify(msg)
+                }}
+              />
+            ) : pop === 'cup' ? (
               <CupIntro
-                best={read(id).cupBest}
+                best={homeStats.cupBest}
                 players={presence?.players || 0}
                 join={(i) => {
                   D('')
@@ -355,11 +397,12 @@ function Genius() {
               <>
                 <h2>اختر اسمًا</h2>
                 <div className="nicknames">
-                  {names.map((n, i) => (
+                  {presets.map(({ name: n, pic: photo }) => (
                     <button
                       key={n}
+                      className={n.length >= 8 ? 'longName' : ''}
                       onClick={() => {
-                        P(presetPhotos[i])
+                        P(photo)
                         rename(n)
                         hush()
                         first.current = false
@@ -367,7 +410,7 @@ function Genius() {
                         D('')
                       }}
                     >
-                      <Portrait n={Number(localStorage['genPic:' + profile(n)] ?? presetPhotos[i])} />
+                      <Portrait n={Number(localStorage['genPic:' + profile(n)] ?? photo)} />
                       {n}
                     </button>
                   ))}
@@ -401,6 +444,9 @@ function Genius() {
                 <div className="previewPlayer">
                   تجربة بصوت البومة · <bdi dir="auto">{name.trim() || autoName(pic)}</bdi>
                 </div>
+                <button className="owlDemo" onClick={studio}>
+                  ضبط نطق اسمي
+                </button>
                 <div className="tryVoices">
                   <button className="cheerDemo" onClick={() => demo(name.trim() || autoName(pic))}>
                     <Mark name="star" size={20} />
@@ -416,6 +462,10 @@ function Genius() {
               <>
                 <Owl pose={8} />
                 <h1>كيف ألعب؟</h1>
+                <p>
+                  في «كنز اليوم» اختر المستوى ورتّب حروف خمس كلمات من اليسار. لكل كلمة مفتاح، ولكل مستوى صندوق
+                  جديد كل يوم. اضغط السماعة عند اسمك لاختيار نداء خاص.
+                </p>
                 <p>
                   <strong>كأس العباقرة</strong> فيه ١٢ سؤالًا. كل ٤ أسئلة يرتفع المستوى. الإجابة الصحيحة بنقطة
                   في السهل، ونقطتين في المتوسط، و٣ في الصعب. أعلى رصيد يفوز، وعند التعادل نحسب الأكثر إجابات

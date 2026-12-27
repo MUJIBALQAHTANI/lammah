@@ -319,6 +319,9 @@ test('voice priority, replay, mute, Gulf greeting, name recordings and private f
     ['ليان', 'layan'],
     ['سلمان', 'salman'],
     ['فارس', 'faris'],
+    ['سمو', 'sumou'],
+    ['سُـمُوّ ٢', 'sumou'],
+    ['Somou', 'sumou'],
   ]) {
     for (const kind of ['win', 'up', 'nice', 'hey']) {
       audio.call('مبروك', name, kind)
@@ -327,17 +330,24 @@ test('voice priority, replay, mute, Gulf greeting, name recordings and private f
     }
   }
   audio.hush()
-  audio.call('مبروك', 'بدر', 'win')
+  audio.call('أحسنت', 'بدر', 'nice')
+  await next()
+  assert.equal(heard.at(-1), '/lammah/g/ar/nice.mp3')
+  nodes.at(-1).onended()
+  await next()
+  assert.equal(heard.at(-1), '/lammah/g/ar/name-badr.mp3')
+  audio.hush()
+  audio.call('مبروك', 'نديم', 'win')
   await next()
   assert.equal(heard.at(-1), '/lammah/g/ar/winner.mp3')
-  assert(!spoken.includes('بدر'))
-  assert(!requests.some((x) => x.includes('بدر')))
+  assert(!spoken.includes('نديم'))
+  assert(!requests.some((x) => x.includes('نديم')))
   window.speechSynthesis.getVoices = () => [{ lang: 'ar-SA', localService: true, name: 'Noura' }]
-  audio.call('أحسنت', 'بدر', 'nice')
+  audio.call('أحسنت', 'نديم', 'nice')
   await next()
   nodes.at(-1).onended()
   await next()
-  assert.equal(spoken.at(-1), 'بدر')
+  assert.equal(spoken.at(-1), 'نديم')
   const riddle = { title: 'اختر الكلمة بالإنجليزية', stem: { text: 'I have eight arms and can squirt ink.' } }
   const voices = window.speechSynthesis.getVoices
   for (const localService of [false, true]) {
@@ -353,7 +363,7 @@ test('voice priority, replay, mute, Gulf greeting, name recordings and private f
   }
   window.speechSynthesis.getVoices = voices
   audio.hush()
-  assert(!paths.some((x) => x.includes('بدر') || x.includes(encodeURIComponent('بدر'))))
+  assert(!paths.some((x) => x.includes('نديم') || x.includes(encodeURIComponent('نديم'))))
   audio.count(3)
   await next()
   assert.equal(heard.at(-1), '/lammah/g/ar/count3.mp3')
@@ -599,4 +609,143 @@ test('rapid navigation never sends a late hello or reopens a discarded race chan
   assert.equal(closed, 1)
   closeChannel({ ...socket, readyState: WebSocket.OPEN })
   assert.equal(closed, 2)
+})
+
+function loadAdventure() {
+  const target = join(mkdtempSync(join(tmpdir(), 'genius-hunt-')), 'adventure.cjs')
+  buildSync({
+    stdin: {
+      contents: "export * from './genius/names';export * from './genius/daily'",
+      resolveDir: process.cwd(),
+    },
+    outfile: target,
+    bundle: true,
+    platform: 'node',
+  })
+  return createRequire(import.meta.url)(target)
+}
+test('owl calls match exact names, Arabic vowel marks, compound names and common spellings', () => {
+  const { bank, lookupName, reading, resolveName, validSpelling, vocalise, spellingParts } = loadAdventure()
+  assert.equal(new Set(bank.map((v) => v.key)).size, 57)
+  for (const row of bank) for (const alias of row.aliases) assert.equal(lookupName(alias)?.key, row.key)
+  for (const name of ['سُمُوّ', 'سمــو', 'سمو ١٢', 'سمو القحطاني', 'SoMou', 'Sumou24'])
+    assert.equal(lookupName(name)?.key, 'sumou')
+  assert.equal(lookupName('عَبْد الرّحمن خالد')?.key, 'abdulrahman')
+  assert.equal(lookupName('عبد الله')?.key, 'abdullah')
+  assert.equal(lookupName('سمور'), undefined)
+  assert.equal(lookupName('constructor'), undefined)
+  assert.equal(lookupName('__proto__'), undefined)
+  assert.equal(lookupName('سمو/../'), undefined)
+  assert.equal(reading('باسل'), 'بَاسِل')
+  assert.equal(reading('بَدر'), 'بَدر')
+  assert.equal(resolveName('سمو', 'بدر').entry.key, 'badr')
+  assert.equal(resolveName('سمو', 'سَمْو').entry, undefined)
+  assert(!validSpelling('a//b'))
+  assert(!validSpelling('ـ'))
+  assert(!validSpelling('a'.repeat(33)))
+  assert(validSpelling('سُمُوّ'))
+  assert.equal(vocalise(spellingParts('سمو'), 0, 'ُ'), 'سُمو')
+  assert.equal(vocalise(spellingParts('سُمو'), 0, 'َ'), 'سَمو')
+  assert.equal(vocalise(spellingParts('سُمو'), 2, 'ّ'), 'سُموّ')
+  assert.equal(vocalise(spellingParts('سُمُوّ'), 1, ''), 'سُموّ')
+})
+test('daily puzzles change at Riyadh midnight and every hint consumes one available copy of a letter', () => {
+  const { dayKey, makeHunt, assist, bands } = loadAdventure()
+  assert.equal(dayKey(Date.parse('2026-12-27T20:59:59Z')), '2026-12-27')
+  assert.equal(dayKey(Date.parse('2026-12-27T21:00:00Z')), '2026-12-28')
+  const set = (d, l) => makeHunt(dayKey(Date.UTC(2026, 11, 27 + d)), l)
+  for (let l = 0; l < 4; l++) {
+    assert.deepEqual(set(0, l), set(0, l))
+    for (let d = 0; d < 366; d++) {
+      const hunt = set(d, l)
+      assert.equal(hunt.length, 5)
+      assert.equal(new Set(hunt.map((h) => h.target)).size, 5)
+      assert.equal(new Set(hunt.map((h) => h.word.cat)).size, 5)
+      for (const { word, target, tiles } of hunt) {
+        assert.equal(tiles.length, target.length + l)
+        assert(target.length >= bands[l][0] && target.length <= bands[l][1])
+        assert(word.art && word.say && word.meaning && word.example)
+        assert(!tiles.join('').includes(target))
+        let picks = []
+        for (let j = 0; j < target.length; j++) picks = assist(tiles, target, picks, true)
+        assert.equal(new Set(picks).size, target.length)
+        assert.equal(picks.map((i) => tiles[i]).join(''), target)
+      }
+    }
+  }
+  assert.deepEqual(assist([...'PAELP'], 'APPLE', [1, 0, 2], false), [1, 0])
+  assert.deepEqual(assist([...'PAELP'], 'APPLE', [1, 0, 2], true), [1, 0, 4])
+})
+test('daily keys and pronunciation stay on one profile and replay cannot pay twice', (t) => {
+  const old = [globalThis.localStorage, globalThis.window, globalThis.document]
+  const data = new Map()
+  globalThis.localStorage = {
+    getItem: (k) => data.get(k),
+    setItem: (k, v) => data.set(k, v),
+    removeItem: (k) => data.delete(k),
+  }
+  globalThis.window = { dispatchEvent() {} }
+  globalThis.document = { hidden: true, addEventListener() {} }
+  t.after(() => {
+    ;[globalThis.localStorage, globalThis.window, globalThis.document] = old
+  })
+  const { storeReading, getReading } = loadAdventure()
+  assert(storeReading('سمو', 'سُمُوّ'))
+  assert.equal(getReading('سمو'), 'سُمُوّ')
+  assert.equal(getReading('نايف'), '')
+  assert(!storeReading('سمو', '../../'))
+  assert(storeReading('سمو', ''))
+  assert.equal(getReading('سمو'), '')
+  const target = join(mkdtempSync(join(tmpdir(), 'hunt-stats-')), 'stats.cjs')
+  buildSync({ entryPoints: ['genius/stats.ts'], bundle: true, outfile: target, platform: 'node' })
+  const { read, record } = createRequire(import.meta.url)(target)
+  data.set('genius:a', JSON.stringify({ wins: 4, stars: 9, streak: 3 }))
+  const key = (index, level = 0, day = '2026-12-27') =>
+    record('a', { id: day + level + index, word: 'apple', treasure: { day, level, index } })
+  assert.equal(key(2).stars, 9)
+  for (let i = 0; i < 5; i++) key(i)
+  assert.equal(read('a').chests, 1)
+  assert.equal(read('a').stars, 14)
+  assert.equal(read('a').streak, 3)
+  assert.equal(read('a').wins, 4)
+  assert.equal(read('b').chests, 0)
+  for (let k = 0; k < 260; k++) record('a', { id: 'x' + k })
+  assert.equal(key(4).chests, 1)
+  assert.equal(key(0).stars, 14)
+  assert.deepEqual(key(0, 1).keys, [5, 1, 0, 0])
+  assert.deepEqual(key(0, 0, '2026-12-28').keys, [1, 0, 0, 0])
+  assert.deepEqual(key(1).keys, [1, 0, 0, 0])
+})
+
+test('sentence captions keep the original English and use the correct Arabic word forms', () => {
+  const target = join(mkdtempSync(join(tmpdir(), 'genius-examples-')), 'example.cjs')
+  buildSync({
+    stdin: {
+      contents: "export * from './genius/Example';export {words} from './genius/catalog'",
+      resolveDir: process.cwd(),
+    },
+    jsx: 'automatic',
+    platform: 'node',
+    bundle: true,
+    outfile: target,
+  })
+  const { translation, Example, words } = createRequire(import.meta.url)(target)
+  const text = (node) =>
+    Array.isArray(node)
+      ? node.map(text).join('')
+      : typeof node === 'string'
+        ? node
+        : text(node.props.children)
+  for (const w of words) {
+    const [english, arabic] = Example({ word: w }).props.children
+    assert.equal(text(english), w.example)
+    assert.equal(text(arabic), translation(w))
+  }
+  for (const [id, caption] of [
+    ['1-apple', 'أحبّ التفاح.'],
+    ['5-elephant', 'أستطيع أن أرى فيلًا.'],
+    ['12-uniform', 'أستطيع أن أرى زيًّا موحّدًا.'],
+  ]) {
+    assert.equal(translation(words.find((w) => w.id === id)), caption)
+  }
 })

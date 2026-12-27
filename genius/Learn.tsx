@@ -1,3 +1,4 @@
+import { Example } from './Example'
 import { useState, useEffect } from 'react'
 import { words, byCat, titles, letterWord, type Word } from './catalog'
 import { build, forms, mix, illustrated } from './questions'
@@ -69,6 +70,13 @@ export function Achievements({ stats: s, go }: any) {
         <strong>
           أفضل رصيد <bdi dir="ltr">{s.cupBest} / 24</bdi>
         </strong>
+      </div>
+      <div className="cupMemory treasureMemory">
+        <i className="relic medal" aria-hidden="true" />
+        <span>
+          كنوزي<small>خمسة مفاتيح تفتح صندوقًا</small>
+        </span>
+        <strong>{s.chests} صندوق</strong>
       </div>
       <h3>
         أوسمتي　
@@ -296,8 +304,7 @@ export function Learn({ name, stats, log, initial, choose }: any) {
         <button className="phrase" onClick={() => replayWord(w.id, false, true)}>
           <Mark name="sound" size={24} />
           <span>
-            <bdi dir="ltr">{w.example}</bdi>
-            <small>{w.meaning}</small>
+            <Example word={w} />
           </span>
         </button>
         {w.cat === 3 && (

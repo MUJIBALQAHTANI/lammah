@@ -10,15 +10,14 @@ buildSync({
   stdin: {
     resolveDir: process.cwd(),
     contents:
-      "export * from './genius/questions'; export * from './genius/catalog'; export * from './genius/voicePack'",
+      "export * from './genius/questions'; export * from './genius/catalog'; export * from './genius/voicePack'; export * from './genius/names'; export * from './genius/daily'",
   },
   bundle: true,
   outfile: target,
   platform: 'node',
 })
-const { words, byCat, titles, forms, build, deck, defaults, size, guides, phrases } = createRequire(
-  import.meta.url,
-)(target)
+const { words, byCat, titles, forms, build, deck, defaults, size, guides, phrases, bank, makeHunt } =
+  createRequire(import.meta.url)(target)
 const validFile = (f) => assert(existsSync('public/g/' + f) && statSync('public/g/' + f).size > 1000, f)
 const announcements = new Set([
   ...Object.values(guides),
@@ -26,8 +25,13 @@ const announcements = new Set([
     ' ',
   ),
 ])
-for (const name of ['moajeb', 'rayan', 'naif', 'noura', 'sara', 'layan', 'salman', 'faris'])
-  for (const type of ['win', 'up', 'hey', 'nice']) announcements.add(type + '-' + name)
+for (const { key, full } of bank) {
+  if (full) for (const type of ['win', 'up', 'hey', 'nice']) announcements.add(type + '-' + key)
+  if (!full || key === 'sumou') announcements.add('name-' + key)
+}
+for (const key of ['arrange', 'find-letter', 'solved', 'chest']) announcements.add(key)
+for (const f of ['treasure.webp', 'treasure-items.webp']) validFile(f)
+for (let level = 0; level < 4; level++) assert.equal(makeHunt('2026-12-27', level).length, 5)
 const spokenPhrases = new Set([...Object.values(phrases), 'after', 'before', 'plus', 'minus'])
 const cues = ['hoot', 'flap', 'soft', 'trophy', 'award']
 for (const key of announcements) validFile('ar/' + key + '.mp3')
@@ -151,6 +155,7 @@ const report = {
   wordsAudio: voices.size,
   sentenceAudio: words.length,
   englishPrompts: spokenPhrases.size,
+  recordedNames: bank.length,
   arabicPrompts: announcements.size,
   effects: cues.length,
   questions: items.size,

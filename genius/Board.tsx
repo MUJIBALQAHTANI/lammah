@@ -254,6 +254,7 @@ export function Board({
     card.kind === 'pick' &&
     card.options.length === 2 &&
     card.options.every((x: Tile) => ['نعم', 'لا', 'صح', 'خطأ'].includes(x.text || ''))
+  const gap = !!card.stem.art && card.stem.text?.includes(' _ ')
   const state = feedback ? (feedback.ok ? 'correct' : 'wrong') : ''
   function replay(slow: boolean) {
     enableNarration()
@@ -270,7 +271,7 @@ export function Board({
         onlyAudio ? 'audioQuestion' : '',
         card.stem.art ? 'illustrated' : '',
         card.stem.text?.length > 26 ? 'readClue' : '',
-        card.stem.art && card.stem.text?.includes(' _ ') ? 'fillGap' : '',
+        gap ? 'fillGap' : '',
       ].join(' ')}
     >
       <div className="instruction">
@@ -290,7 +291,7 @@ export function Board({
               )}
             </b>
           ) : (
-            card.title
+            <span className="taskLabel">{card.title}</span>
           )}
           {feedback && w && (
             <div className="correction">
@@ -310,14 +311,27 @@ export function Board({
           {onlyAudio && !muted && !feedback && <small>ببطء</small>}
         </button>
       </div>
-      {!feedback && (card.stem.text || card.stem.art || onlyAudio) && (
+      {(!feedback || gap) && (card.stem.text || card.stem.art || onlyAudio) && (
         <button
           type="button"
           aria-label={!onlyAudio && !card.stem.text ? playLabel('اسمع السؤال') : undefined}
           className={'stem' + (onlyAudio && muted ? ' mutedVoice' : '')}
           onClick={() => replay(false)}
         >
-          <TileView tile={card.stem} />
+          {gap ? (
+            <>
+              <Art code={card.stem.art!} />
+              <span className="gapRack" dir="ltr">
+                {[...card.stem.text!.replaceAll(' ', '')].map((c, i) => (
+                  <span key={i} className={c === '_' ? (feedback ? 'revealed' : 'blank') : 'ink' + (i % 4)}>
+                    {c === '_' ? (feedback ? (card.options[feedback.key?.[0]]?.text ?? '?') : '?') : c}
+                  </span>
+                ))}
+              </span>
+            </>
+          ) : (
+            <TileView tile={card.stem} />
+          )}
           {onlyAudio && (
             <>
               {hint || muted ? (

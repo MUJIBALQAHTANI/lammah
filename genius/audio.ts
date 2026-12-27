@@ -1,11 +1,18 @@
+import { resolveName, type Cheer } from './names'
 import { words, byCat } from './catalog'
 import { guides, phrases } from './voicePack'
 // Persisted force-cache entries on older iPhones use the previous unversioned URLs.
 const asset = (file: string) => '/lammah/' + file + (file.startsWith('g/') ? '?v=owl1' : '')
 function localVoice(en: boolean) {
   const available =
-    synth?.getVoices().filter((v) => v.localService && v.lang.startsWith(en ? 'en' : 'ar')) ?? []
-  return available.find((v) => /Noura|Laila|Mariam|Sara|Samantha|Ava|Zira|Hoda/i.test(v.name)) ?? available[0]
+    synth?.getVoices?.().filter((v) => v.localService && v.lang.toLowerCase().startsWith(en ? 'en' : 'ar')) ??
+    []
+  if (typeof SpeechSynthesisUtterance === 'undefined') return
+  const regional = available.filter(
+    (v) => v.lang.toLowerCase().replace('_', '-') === (en ? 'en-us' : 'ar-sa'),
+  )
+  const options = regional.length ? regional : available
+  return options.find((v) => /Noura|Laila|Mariam|Sara|Samantha|Ava|Zira|Hoda/i.test(v.name)) ?? options[0]
 }
 
 export const channels = ['كتم الجميع', 'النطق التعليمي', 'تشجيع البومة', 'المؤثرات', 'الخلفية']
@@ -22,34 +29,7 @@ let priority = 0,
   talking = false,
   playing = false
 const synth = window.speechSynthesis
-synth?.getVoices()
-const names: Record<string, string> = {
-  معجب: 'moajeb',
-  ريان: 'rayan',
-  نايف: 'naif',
-  نائف: 'naif',
-  naif: 'naif',
-  rayan: 'rayan',
-  moajeb: 'moajeb',
-  mujib: 'moajeb',
-  nayef: 'naif',
-  rayyan: 'rayan',
-  نورة: 'noura',
-  نوره: 'noura',
-  سارة: 'sara',
-  ساره: 'sara',
-  ليان: 'layan',
-  سلمان: 'salman',
-  فارس: 'faris',
-  noura: 'noura',
-  nora: 'noura',
-  sara: 'sara',
-  sarah: 'sara',
-  layan: 'layan',
-  salman: 'salman',
-  faris: 'faris',
-  fares: 'faris',
-}
+synth?.getVoices?.()
 const allowed = (i: number) => !prefs[0] && prefs[i] && !document.hidden
 export function unlock() {
   try {
@@ -279,7 +259,7 @@ function talk(lines: Line[], rank: number, channel: number, then?: () => void) {
       }
       return
     }
-    if (a.text && synth) {
+    if (a.text && synth && typeof SpeechSynthesisUtterance !== 'undefined') {
       const voice = localVoice(!!a.en)
       if (!voice && a.local) {
         void next()
@@ -315,6 +295,8 @@ function talk(lines: Line[], rank: number, channel: number, then?: () => void) {
     } else void next()
   }
   void next()
+  // Start fetching the short name while its introduction is still playing.
+  if (ctx?.state === 'running' && lines[0]?.file?.startsWith('g/ar/name-')) void get(lines[0].file)
   setTimeout(() => {
     if (id === sequence) hush()
   }, 8500)
@@ -374,7 +356,7 @@ export function prompt(card: any, slow = false, automatic = false) {
     stem = card.stem.text,
     guide = guides[title]
   const intro = guide
-    ? clip(guide, title)
+    ? clip(automatic && guide === 'gap' ? 'find-letter' : guide, title)
     : phrases[title]
       ? phrase(phrases[title], title, slow)
       : { text: title }
@@ -395,42 +377,56 @@ export function prompt(card: any, slow = false, automatic = false) {
       if (pendingPrompt === resume) talk(lines, 5, 1)
     }
     pendingPrompt = resume
-    setTimeout(resume, 900)
+    setTimeout(resume, priority === 2 ? 1280 : 900)
     return
   }
   talk(lines, 5, 1)
 }
-const nickname = (name: string) => {
-  const n = name
-    .trim()
-    .toLowerCase()
-    .replace(/[\u064b-\u065f\u0640]/g, '')
-  return Object.hasOwn(names, n) ? names[n] : ''
+export function hasLocalArabic() {
+  return !!localVoice(false)
 }
-export function warmCheers(name: string) {
-  const key = nickname(name)
-  if (allowed(2))
-    void warm(
-      (key ? ['nice-' + key, 'up-' + key, 'win-' + key] : ['wow', 'winner']).map((k) => 'g/ar/' + k + '.mp3'),
-    )
+export function nameStatus(name: string, override?: string) {
+  const { entry, text, en } = resolveName(name, override)
+  return entry ? 'bank' : text && localVoice(en) ? 'device' : 'fallback'
 }
-function named(name: string, kind: 'nice' | 'win' | 'up' | 'hey'): Line[] {
-  const key = nickname(name)
+function named(name: string, kind: Cheer | 'name', override?: string): Line[] {
+  const { entry, text, en } = resolveName(name, override)
+  const label: Line = { text, en, local: true }
+  if (entry && (!entry.full || entry.key === 'sumou')) label.file = 'g/ar/name-' + entry.key + '.mp3'
+  if (kind === 'name') {
+    if (label.file || (!entry && text && localVoice(en))) return [label]
+    kind = 'hey'
+  }
   const generic = { nice: 'wow', win: 'winner', up: 'leader', hey: 'welcome' }[kind]
-  const text = {
+  const phrase = {
     nice: 'يا سلام عليك!',
     win: 'مبروك الفوز يا عبقري!',
     up: 'شوفوا مين تقدّم!',
-    hey: 'يا هلا والله، حياكم في سباق العباقرة!',
+    hey: 'يا هلا فيك!',
   }[kind]
-  if (key) return [clip(kind + '-' + key, text)]
-  // Never interpolate unrecognised names into a URL or give them to a remote voice.
-  const en = /^[a-z]/i.test(name)
-  if (!name || !localVoice(en)) return [clip(generic, text)]
-  const label = { text: name, local: true, en }
-  if (kind === 'up') return [clip('leader', text), label]
-  if (kind === 'hey') return [clip('hey', 'يا هلا فيك'), label]
-  return [clip(kind, kind === 'win' ? 'مبروك يا' : 'ممتاز يا'), label]
+  if (entry?.full) return [clip(kind + '-' + entry.key, phrase)]
+  // Names outside the fixed library never become a URL or a cloud speech request.
+  if (!entry && (!text || !localVoice(en))) return [clip(generic, phrase)]
+  return [
+    clip(
+      kind === 'up' ? 'leader' : kind,
+      kind === 'nice' ? 'ممتاز يا' : kind === 'win' ? 'مبروك يا' : phrase,
+    ),
+    label,
+  ]
+}
+export function warmCheers(name: string) {
+  if (!allowed(2)) return
+  const lines = (['nice', 'up', 'win'] as const).flatMap((k) => named(name, k))
+  void warm([...new Set(lines.flatMap((line) => (line.file ? [line.file] : [])))])
+}
+export function treasureCue(kind: 'arrange' | 'solved' | 'chest', name = '') {
+  const cue = clip(
+    kind,
+    { arrange: 'يلّا نرتب الحروف!', solved: 'واو، كلمة صح!', chest: 'فتحت كنز اليوم!' }[kind],
+  )
+  if (kind === 'arrange') talk([cue], 5, 1)
+  else talk(kind === 'chest' ? [cue, ...named(name, 'nice')] : [cue], 2, 2)
 }
 export function call(text: string, name = '', kind = '') {
   if (kind === 'win' || kind === 'up' || kind === 'nice' || kind === 'hey')
@@ -447,7 +443,7 @@ export function call(text: string, name = '', kind = '') {
   const cue = clips[text]
   talk([cue ? clip(cue, text) : { text }], 2, 2)
 }
-export function demo(name: string, kind: 'win' | 'nice' | 'owl' = 'nice') {
+export function demo(name: string, kind: Cheer | 'name' | 'owl' = 'nice', override?: string) {
   unlock()
   hush()
   if (prefs[0] || !prefs[2]) {
@@ -457,7 +453,7 @@ export function demo(name: string, kind: 'win' | 'nice' | 'owl' = 'nice') {
     void theme(playing)
   }
   if (kind === 'owl') talk([clip('owl', 'أنا بومة السباق، يلا نتعلم ونلعب!')], 2, 2)
-  else talk(named(name, kind), 2, 2)
+  else talk(named(name, kind, override), 2, 2)
   void fx(kind === 'win' ? 'win' : 'bell')
 }
 export function finishSolo(name: string, right: number, wrong: number, record: boolean, training: boolean) {

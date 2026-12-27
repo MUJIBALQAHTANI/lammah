@@ -10,6 +10,9 @@ const empty = () => ({
   badges: [],
   stars: 0,
   wins: 0,
+  chests: 0,
+  treasureDay: '',
+  keys: [0, 0, 0, 0],
   cupBest: 0,
   cupPlays: 0,
   streak: 0,
@@ -56,6 +59,29 @@ export const review = (s: any) => words.filter((w) => s.due[w.id]).sort((a, b) =
 export function record(id: string, event: any) {
   const s = read(id)
   if (s.events.includes(event.id)) return s
+  // Sequential, durable gate independent of the rolling race-event cache.
+  if (event.treasure) {
+    const { day, level, index } = event.treasure
+    if (
+      day < s.treasureDay ||
+      !Number.isInteger(level) ||
+      level < 0 ||
+      level > 3 ||
+      !Number.isInteger(index) ||
+      index < 0 ||
+      index > 4
+    )
+      return s
+    if (day !== s.treasureDay) {
+      s.treasureDay = day
+      s.keys = [0, 0, 0, 0]
+    }
+    if (s.keys[level] !== index) return s
+    s.keys[level]++
+    if (index === 4) s.chests++
+    // Hints and retries count towards collection, never towards a race or a perfect streak.
+    s.stars++
+  }
   s.events = [...s.events.slice(-249), event.id]
   const w = event.word
   if (w) s.seen[w] = true
@@ -75,6 +101,9 @@ export function record(id: string, event: any) {
     }
     if (['hear', 'listen'].includes(event.form)) s.listen++
     if (event.memory) s.memory++
+  }
+  if (event.reviewOnly && w) {
+    s.due[w] = Date.now()
   }
   if (event.ok === false) {
     if (w) {
