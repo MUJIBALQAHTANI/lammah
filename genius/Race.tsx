@@ -1,3 +1,4 @@
+import { closeChannel } from './connection'
 import { useEffect, useLayoutEffect, useState, useRef } from 'react'
 import { Portrait } from '../app/Portrait'
 import { titles, modes, words, byId, artFor } from './catalog'
@@ -420,7 +421,7 @@ export function Race({ name, pic, id, join, cat, cup, go, stats, log, notify, se
       clearTimeout(timer)
       document.removeEventListener('visibilitychange', visible)
       act('leave')
-      sock.current?.close()
+      closeChannel(sock.current)
       hush()
       theme(false)
     }

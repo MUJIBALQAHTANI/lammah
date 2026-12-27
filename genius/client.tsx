@@ -1,3 +1,4 @@
+import { closeChannel } from './connection'
 import { useState, useEffect, useRef } from 'react'
 import { createRoot } from 'react-dom/client'
 import { Portrait, portraits } from '../app/Portrait'
@@ -121,7 +122,7 @@ function Genius() {
     return () => {
       killed = true
       clearTimeout(timer)
-      sock.close()
+      closeChannel(sock)
     }
   }, [page])
   useEffect(() => {

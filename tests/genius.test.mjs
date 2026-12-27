@@ -571,3 +571,32 @@ test('Genius Cup settings, exact deadline, weighted tie breakers', () => {
     assert(compare(score, { ...score, ...patch }, 6) < 0)
   assert.equal(compare(score, { ...score }, 6), 0)
 })
+
+test('rapid navigation never sends a late hello or reopens a discarded race channel', () => {
+  const target = join(mkdtempSync(join(tmpdir(), 'genius-nav-')), 'nav.cjs')
+  buildSync({ entryPoints: ['genius/connection.ts'], outfile: target, bundle: true, platform: 'node' })
+  const { closeChannel } = createRequire(import.meta.url)(target)
+  let closed = 0
+  const stale = () => assert.fail('handler outlived the screen')
+  const socket = {
+    readyState: WebSocket.CONNECTING,
+    onopen: stale,
+    onmessage: stale,
+    onclose: stale,
+    close() {
+      assert.equal(this.readyState, WebSocket.OPEN)
+      this.readyState = WebSocket.CLOSING
+      closed++
+      this.onclose?.()
+    },
+  }
+  closeChannel(socket)
+  assert.equal(closed, 0)
+  socket.readyState = WebSocket.OPEN
+  socket.onopen()
+  socket.onmessage?.()
+  closeChannel(socket)
+  assert.equal(closed, 1)
+  closeChannel({ ...socket, readyState: WebSocket.OPEN })
+  assert.equal(closed, 2)
+})
