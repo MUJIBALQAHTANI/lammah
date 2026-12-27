@@ -6,7 +6,19 @@ import { Icon, Owl } from './Board'
 import { Race, send, endpoint } from './Race'
 import { Achievements, Learn } from './Learn'
 import { read, record } from './stats'
-import { change, channels, call, fx, hush, prefs, unlock, replayWord, playLabel, narrationOff } from './audio'
+import {
+  change,
+  channels,
+  call,
+  demo,
+  fx,
+  hush,
+  prefs,
+  unlock,
+  replayWord,
+  playLabel,
+  narrationOff,
+} from './audio'
 import './style.css'
 import './play.css'
 const names = ['معجب', 'ريان', 'نايف', 'نورة', 'سارة', 'ليان', 'سلمان', 'فارس']
@@ -140,10 +152,10 @@ function Genius() {
     <div
       className="genius"
       onTouchEndCapture={unlock}
-      onClickCapture={unlock}
-      onPointerDownCapture={(e) => {
+      onPointerDownCapture={unlock}
+      onClickCapture={(e) => {
         unlock()
-        if (first.current && page === 'home' && !(e.target as HTMLElement).closest('.speaker')) {
+        if (first.current && page === 'home' && !(e.target as HTMLElement).closest('nav,dialog,.identity')) {
           first.current = false
           call('أهلًا يا عبقري، مستعدّ للتحدّي؟', name.trim())
         }
@@ -242,7 +254,7 @@ function Genius() {
         ) : (
           <Learn
             initial={page === 'review' ? -2 : -1}
-            {...{ stats, log, go }}
+            {...{ stats, log, go, name }}
             choose={(i: number) => choose(1, i)}
           />
         )}
@@ -309,6 +321,9 @@ function Genius() {
                       onClick={() => {
                         P(presetPhotos[i])
                         rename(n)
+                        hush()
+                        first.current = false
+                        call('أهلًا', n, 'hey')
                         D('')
                       }}
                     >
@@ -320,7 +335,16 @@ function Genius() {
               </>
             ) : pop === 'sound' ? (
               <>
-                <h2>صوت المغامرة</h2>
+                <div className="soundHero">
+                  <Owl pose={2} />
+                  <div>
+                    <h2>صوت المغامرة</h2>
+                    <button className="owlDemo" onClick={() => demo('', 'owl')}>
+                      <Mark name="play" size={14} />
+                      {prefs[0] || !prefs[2] ? 'شغّل صوت البومة' : 'اسمع البومة'}
+                    </button>
+                  </div>
+                </div>
                 {channels.map((title, i) => (
                   <label className="channel" key={title}>
                     <span>{title}</span>
@@ -331,8 +355,22 @@ function Genius() {
                   <p className="mutedNote">{prefs[0] ? 'كل الأصوات مكتومة' : 'نطق الأسئلة متوقف'}</p>
                 )}
                 <button className="gold testVoice" onClick={() => replayWord('apple')}>
+                  <Mark name="phones" size={21} />
                   {playLabel('جرّب النطق')} · <bdi>Apple</bdi>
                 </button>
+                <div className="previewPlayer">
+                  تجربة بصوت البومة · <bdi dir="auto">{name.trim() || autoName(pic)}</bdi>
+                </div>
+                <div className="tryVoices">
+                  <button className="cheerDemo" onClick={() => demo(name.trim() || autoName(pic))}>
+                    <Mark name="star" size={20} />
+                    {prefs[0] || !prefs[2] ? 'شغّل التشجيع' : 'جرّب التشجيع'}
+                  </button>
+                  <button className="winDemo" onClick={() => demo(name.trim() || autoName(pic), 'win')}>
+                    <Mark name="trophy" size={20} />
+                    {prefs[0] || !prefs[2] ? 'شغّل التتويج' : 'جرّب التتويج'}
+                  </button>
+                </div>
               </>
             ) : (
               <>

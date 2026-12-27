@@ -117,7 +117,7 @@ export function record(id: string, event: any) {
     if (ok && !s.badges.includes(i)) {
       s.badges.push(i)
       window.dispatchEvent(new CustomEvent('award', { detail: badges[i] }))
-      fx('bell')
+      fx('award')
     }
   localStorage.setItem('genius:' + id, JSON.stringify(s))
   return s

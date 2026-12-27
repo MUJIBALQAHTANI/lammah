@@ -236,7 +236,9 @@ test('mistake in free training retries the same card and incurs no penalty', () 
 test('voice priority, replay, mute, Gulf greeting, name recordings and private fallback', async () => {
   const target = join(mkdtempSync(join(tmpdir(), 'genius-audio-')), 'sound.cjs')
   buildSync({ entryPoints: ['genius/audio.ts'], outfile: target, bundle: true, platform: 'node' })
-  const requests = [],
+  const paths = [],
+    nodes = [],
+    requests = [],
     heard = [],
     spoken = []
   const next = () => new Promise((r) => setImmediate(r))
@@ -262,18 +264,26 @@ test('voice priority, replay, mute, Gulf greeting, name recordings and private f
     decodeAudioData(key) {
       return key
     }
+    createGain() {
+      return { gain: {}, connect() {} }
+    }
     createBufferSource() {
       return {
-        connect() {},
+        connect() {
+          return this
+        },
         stop() {},
         playbackRate: {},
         start() {
+          nodes.push(this)
           heard.push(this.buffer)
         },
       }
     }
   }
-  globalThis.fetch = async (key) => {
+  globalThis.fetch = async (url) => {
+    paths.push(url)
+    const key = url.split('?')[0]
     requests.push(key)
     return { ok: true, arrayBuffer: () => key }
   }
@@ -281,28 +291,100 @@ test('voice priority, replay, mute, Gulf greeting, name recordings and private f
   audio.unlock()
   audio.call('أهلًا يا عبقري، مستعدّ للتحدّي؟')
   await next()
-  assert(heard.includes('/lammah/fx/welcome.mp3'))
+  assert(heard.includes('/lammah/g/ar/welcome.mp3'))
   audio.hush()
   for (const [name, ref] of [
     ['معجب', 'moajeb'],
     ['نايف', 'naif'],
     ['ريان', 'rayan'],
+    ['نورة', 'noura'],
+    ['سارة', 'sara'],
+    ['ليان', 'layan'],
+    ['سلمان', 'salman'],
+    ['فارس', 'faris'],
   ]) {
-    for (const kind of ['win', 'up']) {
+    for (const kind of ['win', 'up', 'nice', 'hey']) {
       audio.call('مبروك', name, kind)
       await next()
-      assert.equal(heard.at(-1), '/lammah/fx/' + (kind === 'up' ? 'up' : '') + ref + '.wav')
+      assert.equal(heard.at(-1), '/lammah/g/ar/' + kind + '-' + ref + '.mp3')
     }
   }
   audio.hush()
   audio.call('مبروك', 'بدر', 'win')
   await next()
+  assert.equal(heard.at(-1), '/lammah/g/ar/winner.mp3')
   assert(!spoken.includes('بدر'))
   assert(!requests.some((x) => x.includes('بدر')))
+  window.speechSynthesis.getVoices = () => [{ lang: 'ar-SA', localService: true, name: 'Noura' }]
+  audio.call('أحسنت', 'بدر', 'nice')
+  await next()
+  nodes.at(-1).onended()
+  await next()
+  assert.equal(spoken.at(-1), 'بدر')
+  assert(!paths.some((x) => x.includes('بدر') || x.includes(encodeURIComponent('بدر'))))
+  audio.count(3)
+  await next()
+  assert.equal(heard.at(-1), '/lammah/g/ar/count3.mp3')
+  audio.hush()
+  audio.count(0)
+  audio.prompt({ title: 'اختر الصورة', voice: 'red', stem: { text: 'red' } }, false, true)
+  await next()
+  const launch = nodes.findLast((n) => n.buffer.endsWith('ar/go.mp3'))
+  assert(launch)
+  launch.onended()
+  await next()
+  assert.equal(heard.at(-1), '/lammah/g/ar/image.mp3')
+  audio.hush()
+  audio.respond({ ok: true, key: 'orange', streak: 1, name: 'ريان', praise: true })
+  await next()
+  assert(heard.includes('/lammah/g/sfx/hoot.mp3'))
+  const praise = nodes.findLast((n) => n.buffer.includes('nice-rayan'))
+  audio.prompt({ title: 'اختر الصورة', voice: 'blue', stem: { text: 'blue' } }, false, true)
+  await next()
+  assert.equal(heard.filter((x) => !x.includes('/sfx/')).at(-1), '/lammah/g/ar/nice-rayan.mp3')
+  praise.onended()
+  await next()
+  assert.equal(heard.at(-1), '/lammah/g/ar/image.mp3')
+  nodes.at(-1).onended()
+  await next()
+  assert.equal(heard.at(-1), '/lammah/g/en/blue.mp3')
+  audio.respond({ ok: false, key: 'red', streak: 0, name: 'نايف', free: true })
+  await next()
+  assert.equal(heard.at(-1), '/lammah/g/en/red.mp3')
+  nodes.at(-1).onended()
+  await next()
+  assert.match(heard.at(-1), /ar\/(next|retry)\.mp3$/)
+  audio.respond({ ok: true, key: 'red', streak: 2, name: 'نايف', mastered: true })
+  await next()
+  assert.equal(heard.at(-1), '/lammah/g/ar/master.mp3')
   audio.prompt({ title: 'اسمع', voice: 'apple', stem: {} })
   audio.call('مبروك', 'ريان', 'win')
   await next()
   assert.equal(heard.at(-1), '/lammah/g/en/apple.mp3')
+  audio.hush()
+  audio.demo('نايف', 'win')
+  await next()
+  assert(heard.includes('/lammah/g/sfx/trophy.mp3'))
+  assert(heard.includes('/lammah/g/ar/win-naif.mp3'))
+  audio.respond({ ok: true, key: 'apple', name: 'نايف', streak: 2, lead: true })
+  await next()
+  assert.equal(heard.at(-1), '/lammah/g/ar/up-naif.mp3')
+  audio.prompt({ title: 'اسمع واختر الصورة', voice: 'purple', stem: {} }, false, true)
+  await next()
+  assert.equal(heard.at(-1), '/lammah/g/en/purple.mp3')
+  audio.hush()
+  audio.prompt({ title: 'اختر العدد الصحيح', stem: { text: '15 plus 1 = ?' } })
+  await next()
+  assert.equal(heard.at(-1), '/lammah/g/ar/number.mp3')
+  nodes.at(-1).onended()
+  await next()
+  assert.equal(heard.at(-1), '/lammah/g/en/fifteen.mp3')
+  nodes.at(-1).onended()
+  await next()
+  assert.equal(heard.at(-1), '/lammah/g/phrases/plus.mp3')
+  audio.replayAnswer('drink', 'He is drinking.')
+  await next()
+  assert.equal(heard.at(-1), '/lammah/g/phrases/act-drink.mp3')
   audio.teach('apple', true)
   await next()
   assert.equal(requests.filter((x) => x.endsWith('/apple.mp3')).length, 1)
@@ -342,6 +424,7 @@ test('voice priority, replay, mute, Gulf greeting, name recordings and private f
   audio.replayWord('dark-blue')
   await next()
   assert.equal(heard.length, before + 1)
+  assert(paths.every((url) => url.endsWith('?v=owl1')))
   audio.hush()
 })
 
@@ -372,7 +455,7 @@ test('suspended audio context uses native clip inside tap and cancels on mute', 
   }
   const audio = createRequire(import.meta.url)(target)
   audio.replayWord('dark-blue')
-  assert.deepEqual(played, ['/lammah/g/en/dark-blue.mp3'])
+  assert.deepEqual(played, ['/lammah/g/en/dark-blue.mp3?v=owl1'])
   audio.change(0)
   assert.equal(played.at(-1), 'paused')
 })

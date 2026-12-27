@@ -9,14 +9,36 @@ const target = join(mkdtempSync(join(tmpdir(), 'genius-')), 'bank.cjs')
 buildSync({
   stdin: {
     resolveDir: process.cwd(),
-    contents: "export * from './genius/questions'; export * from './genius/catalog'",
+    contents:
+      "export * from './genius/questions'; export * from './genius/catalog'; export * from './genius/voicePack'",
   },
   bundle: true,
   outfile: target,
   platform: 'node',
 })
-const { words, byCat, titles, forms, build, deck, defaults, size } = createRequire(import.meta.url)(target)
+const { words, byCat, titles, forms, build, deck, defaults, size, guides, phrases } = createRequire(
+  import.meta.url,
+)(target)
 const validFile = (f) => assert(existsSync('public/g/' + f) && statSync('public/g/' + f).size > 1000, f)
+const announcements = new Set([
+  ...Object.values(guides),
+  ...'again bravo count1 count2 count3 creative draw five go good great hey improve kafu last1 last10 leader lesson master next nice open owl perfect ready record retry solo star step ten three welcome win winner wow'.split(
+    ' ',
+  ),
+])
+for (const name of ['moajeb', 'rayan', 'naif', 'noura', 'sara', 'layan', 'salman', 'faris'])
+  for (const type of ['win', 'up', 'hey', 'nice']) announcements.add(type + '-' + name)
+const spokenPhrases = new Set([...Object.values(phrases), 'after', 'before', 'plus', 'minus'])
+const cues = ['hoot', 'flap', 'soft', 'trophy', 'award']
+for (const key of announcements) validFile('ar/' + key + '.mp3')
+for (const key of spokenPhrases) validFile('phrases/' + key + '.mp3')
+for (const key of cues) validFile('sfx/' + key + '.mp3')
+function verifyVoice(q) {
+  const { card, form, explain } = q
+  assert(guides[card.title] || phrases[card.title], 'Missing voice prompt: ' + card.title)
+  if (card.voice) validFile('en/' + card.voice + '.mp3')
+  if (form === 'action' || form === 'sentence') assert(phrases[explain], 'Missing sentence: ' + explain)
+}
 const ids = new Set(),
   pics = new Set(),
   voices = new Set(),
@@ -47,7 +69,7 @@ for (const w of words) {
       const q = build(w, f, l),
         c = q.card
       assert(c.title && q.key.length && q.key.every((i) => i >= 0 && i < c.options.length))
-      if (c.voice) validFile('en/' + c.voice + '.mp3')
+      verifyVoice(q)
       if (c.kind === 'match' || c.kind === 'order') {
         assert.equal(q.key.length, c.options.length)
         assert.equal(new Set(q.key).size, c.options.length)
@@ -71,6 +93,7 @@ for (let cat = 0; cat < 30; cat++)
     const take = deck({ ...defaults, cat, level })
     for (let i = 0; i < 60; i++) {
       const q = take()
+      verifyVoice(q)
       assert(q.card.options.length >= 2)
     }
   }
@@ -94,6 +117,9 @@ const report = {
   artRefs: pics.size,
   wordsAudio: voices.size,
   sentenceAudio: words.length,
+  englishPrompts: spokenPhrases.size,
+  arabicPrompts: announcements.size,
+  effects: cues.length,
   questions: items.size,
   count,
   sections: titles.map((title, i) => ({

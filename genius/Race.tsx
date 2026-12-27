@@ -1,11 +1,11 @@
-import { useEffect, useState, useRef } from 'react'
+import { useEffect, useLayoutEffect, useState, useRef } from 'react'
 import { Portrait } from '../app/Portrait'
 import { levels, titles, modes, words, byId, artFor } from './catalog'
 import { defaults } from './questions'
 import { Mark } from './Marks'
 import { RaceHud, Results, Stage, colors } from './RaceView'
 import { Art, Board, Owl, Worlds } from './Board'
-import { teach, fx, call, count, hush, theme, warm } from './audio'
+import { respond, finishSolo, fx, call, count, hush, theme, warm, warmCheers } from './audio'
 import { read } from './stats'
 export const send = (ws: WebSocket | undefined, body: any) => {
   if (ws?.readyState === 1) ws.send(JSON.stringify({ path: 'genius', body }))
@@ -280,7 +280,9 @@ export function Race({ name, pic, id, join, cat, go, stats, log, notify, setComp
     resultsId = useRef(''),
     timeBase = useRef({ stamp: 0, received: 0 }),
     heard = useRef(''),
-    lastComment = useRef(0)
+    streak = useRef(0),
+    lastComment = useRef(-Infinity),
+    previousLead = useRef('')
   const act = (op: string, body = {}) => send(sock.current, { op, ...body })
   useEffect(() => {
     const key = 'raceSession:' + id
@@ -388,12 +390,29 @@ export function Race({ name, pic, id, join, cat, go, stats, log, notify, setComp
   const feedback = s?.feedback
   const batch = s?.upcoming?.join('|')
   useEffect(() => {
+    if (phase !== 'lobby' || !me) return
+    const timer = window.setTimeout(() => call('جاهزين يا عباقرة؟'), 3400)
+    return () => window.clearTimeout(timer)
+  }, [phase, !!me])
+  useLayoutEffect(() => {
+    if (!launchCue) return
+    // A listening challenge needs its first word at the starting signal.
+    const audioFirst = s.card?.voice && !s.card.stem.art && !s.card.stem.text
+    if (audioFirst) void fx('launch')
+    else count(0)
+  }, [phase, s?.round])
+  useEffect(() => {
     if (batch) void warm(batch.split('|').map((k: string) => 'g/en/' + k + '.mp3'))
   }, [batch])
   useEffect(() => {
     if (!s || !online) return
     if (phase === 'load' && me) {
       let off = false
+      warmCheers(name)
+      streak.current = 0
+      lastComment.current = -Infinity
+      previousLead.current = ''
+      void warm(['g/ar/go.mp3', 'g/sfx/hoot.mp3', 'g/sfx/flap.mp3', 'g/sfx/soft.mp3', 'g/sfx/award.mp3'])
       const packs =
         c.cat === 29 || c.mode === 4 || c.cat >= 22 || c.cat === 3
           ? Array.from({ length: 18 }, (_, i) => i)
@@ -409,10 +428,9 @@ export function Race({ name, pic, id, join, cat, go, stats, log, notify, setComp
               ]),
             ]
       prepare(packs, [
-        'fx/one.wav',
-        'fx/two.wav',
-        'fx/three.wav',
-        'fx/bell.mp3',
+        'g/ar/count1.mp3',
+        'g/ar/count2.mp3',
+        'g/ar/count3.mp3',
         ...(s.warmup || []).map((k: string) => 'g/en/' + k + '.mp3'),
       ]).then((ok) => {
         if (!off && ok) act('loaded', { round: s.round })
@@ -422,7 +440,6 @@ export function Race({ name, pic, id, join, cat, go, stats, log, notify, setComp
       }
     }
     if (phase === 'play') {
-      fx('launch')
       theme(true)
     } else theme(false)
     if (phase === 'result' && resultsId.current !== s.round) {
@@ -441,8 +458,17 @@ export function Race({ name, pic, id, join, cat, go, stats, log, notify, setComp
           code,
         })
       }
-      if (s.scores.length === 1 || c.mode === 5) call('أحسنت يا بطل، نلعب مرة ثانية؟')
-      else if (winners.length === 1) call('مبروك يا', winners[0].name, 'win')
+      if (s.scores.length === 1 || c.mode === 5) {
+        const player = score ?? s.scores[0]
+        if (player)
+          finishSolo(
+            player.name,
+            player.right,
+            player.wrong,
+            !!score && prev.current > 0 && player.right > prev.current,
+            c.mode === 5,
+          )
+      } else if (winners.length === 1) call('مبروك يا', winners[0].name, 'win')
       else call('تعادل الأبطال')
     }
   }, [phase, s?.round, online])
@@ -452,9 +478,31 @@ export function Race({ name, pic, id, join, cat, go, stats, log, notify, setComp
     log({ ...feedback, memory: c.mode === 3 })
     if (phase === 'result') return
     const w = byId.get(feedback.word)
-    hush()
-    if (w) teach(w.say, false, false, true)
-    fx(feedback.ok ? 'bell' : 'pick')
+    const run = (streak.current = feedback.ok ? streak.current + 1 : 0)
+    const finalStep = c.mode === 0 && score?.right === c.count - 1
+    const praise =
+      feedback.ok && (score?.right === 1 || run === 3 || run % 5 === 0) && now() - lastComment.current > 6500
+    const lead =
+      feedback.ok &&
+      s.scores.length > 1 &&
+      s.scores[0]?.id === s.me &&
+      !!previousLead.current &&
+      previousLead.current !== s.me &&
+      now() - lastComment.current > 7500
+    const mastered = feedback.ok && !!w && stats.known[w.id] === 2 && now() - lastComment.current > 4500
+    if (praise || mastered || finalStep || lead) lastComment.current = now()
+    respond({
+      ok: feedback.ok,
+      key: w?.say,
+      name,
+      streak: run,
+      praise,
+      mastered,
+      explain: feedback.explain,
+      finalStep,
+      lead,
+      free: c.mode === 5,
+    })
   }, [feedback?.id])
   useEffect(() => {
     if (phase === 'count' && second <= 3 && second > 0) count(second)
@@ -463,14 +511,13 @@ export function Race({ name, pic, id, join, cat, go, stats, log, notify, setComp
   }, [second, phase])
   const front = s?.scores[0]
   useEffect(() => {
-    if (phase === 'play' && front?.right && now() - lastComment.current > 7500 && s.scores.length > 1) {
+    if (phase !== 'play' || !front?.right || previousLead.current === front.id) return
+    previousLead.current = front.id
+    if (front.id !== s.me && now() - lastComment.current > 7500 && s.scores.length > 1) {
       lastComment.current = now()
       call('يتقدّم الآن', front.name, 'up')
     }
   }, [phase, front?.id, front?.right])
-  useEffect(() => {
-    if (phase === 'play' && c?.mode === 0 && score?.right === c.count - 1) call('إجابة واحدة وتفوز!')
-  }, [phase, score?.right])
   if (!s)
     return (
       <div className="panel">

@@ -5,7 +5,7 @@ import type { Tile } from './questions'
 import {
   prompt,
   fx,
-  teach,
+  replayAnswer,
   enableNarration,
   narrationOff,
   playLabel,
@@ -206,7 +206,7 @@ export function Board({
   useEffect(() => {
     if (prev.current === attempt || feedback) return
     prev.current = attempt
-    if (!memory || !card.options.some((t: Tile) => t.art || t.text)) prompt(card)
+    if (!memory || !card.options.some((t: Tile) => t.art || t.text)) prompt(card, false, true)
   }, [attempt])
   const selected = feedback?.pick || chain
   function hit(i: number) {
@@ -250,7 +250,7 @@ export function Board({
   const state = feedback ? (feedback.ok ? 'correct' : 'wrong') : ''
   function replay(slow: boolean) {
     enableNarration()
-    if (feedback && w) teach(w.say, slow)
+    if (feedback && w) replayAnswer(w.say, feedback.explain, slow)
     else prompt(card, slow)
   }
   return (

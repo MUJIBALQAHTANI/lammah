@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react'
 import { words, byCat, titles, levels, letterWord, type Word } from './catalog'
 import { build, forms, mix, illustrated } from './questions'
 import { review, mastered, badges, stages } from './stats'
-import { teach, call, hush, fx, replayWord, playLabel } from './audio'
+import { teach, call, respond, hush, fx, replayWord, playLabel } from './audio'
 import { Owl, Icon, Art, Board, Worlds } from './Board'
 import { Mark } from './Marks'
 const hints = [
@@ -95,7 +95,7 @@ export function Achievements({ stats: s, go }: any) {
     </div>
   )
 }
-export function Learn({ stats, log, initial, choose }: any) {
+export function Learn({ name, stats, log, initial, choose }: any) {
   const [cat, C] = useState(initial),
     [index, I] = useState(-1),
     [pool, P] = useState<Word[]>([]),
@@ -127,7 +127,7 @@ export function Learn({ stats, log, initial, choose }: any) {
     I(-1)
     Q(null)
     hush()
-    if (i >= 0) call('اختر بطاقة من عالم ' + titles[i])
+    if (i >= 0) call('اختر بطاقة')
   }
   useEffect(() => {
     if (!w || quiz) return
@@ -160,9 +160,16 @@ export function Learn({ stats, log, initial, choose }: any) {
     }
     F(f)
     log(f)
-    hush()
-    teach(task.word.say)
-    fx(ok ? 'bell' : 'pick')
+    respond({
+      ok,
+      key: task.word.say,
+      name,
+      streak: ok ? stats.streak + 1 : 0,
+      mastered: stats.known[task.word.id] === 2,
+      praise: true,
+      free: true,
+      explain: f.explain,
+    })
   }
   function advance() {
     const right = quiz.right + Number(fb.ok)
@@ -178,6 +185,7 @@ export function Learn({ stats, log, initial, choose }: any) {
           : undefined
       if (lessonKey && quiz.pool.length <= 10 && quiz.pool.every((v: Word) => stats.seen[v.id]))
         log({ starLesson: lessonKey, id: 'lesson' + lessonKey })
+      hush()
       call('أحسنت، أكملت التدريب')
       fx('win')
     } else question(quiz.pool, quiz.i + 1, right, Math.max(0, Math.min(3, quiz.l + (fb.ok ? 1 : -1))))
