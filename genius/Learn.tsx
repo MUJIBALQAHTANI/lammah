@@ -4,25 +4,88 @@ import { build, forms, mix, illustrated } from './questions'
 import { review, mastered, badges, stages } from './stats'
 import { teach, call, hush, fx, replayWord, playLabel } from './audio'
 import { Owl, Icon, Art, Board, Worlds } from './Board'
+import { Mark } from './Marks'
+const hints = [
+  'أجب عن سؤال واحد إجابة صحيحة',
+  'تصدّر السباق مع أصدقائك',
+  'أجب عن ٥ أسئلة متتالية بلا خطأ',
+  'أجب عن ١٠ أسئلة متتالية بلا خطأ',
+  'تعلّم ٢٥ كلمة',
+  'تعلّم ٥٠ كلمة',
+  'تعلّم ١٠٠ كلمة',
+  'أتقن كل الحروف',
+  'أتقن كل الألوان',
+  'أتقن كل الحيوانات',
+  'أجب عن ٥ أسئلة استماع إجابة صحيحة',
+  'طابق ٣ أزواج في الذاكرة',
+  'أكمل جولة بخمس إجابات صحيحة أو أكثر دون خطأ',
+  'أكمل اختبار درس',
+  'تفوّق على ٣ منافسين في جولة واحدة',
+]
 export function Achievements({ stats: s, go }: any) {
+  const [badge, setBadge] = useState<number | null>(null)
   const level = Math.min(7, Math.floor(s.stars / 25))
   return (
-    <div className="panel">
-      <Owl pose={7} />
-      <h1>{stages[level]}</h1>
-      <p>
-        ★ {s.stars} نجمة · {s.stars * 10} خبرة · {s.wins} كأس
-      </p>
+    <div className="panel achievements">
+      <div className="panelTitle">
+        <Owl pose={7} />
+        <div>
+          <h1>{stages[level]}</h1>
+          <small>
+            {level === 7
+              ? 'وصلت إلى القمّة!'
+              : 'باقي ' + (25 - (s.stars % 25)) + ' نجمة للوصول إلى ' + stages[level + 1]}
+          </small>
+        </div>
+      </div>
+      <div className="myResult">
+        <div>
+          <Mark name="star" />
+          <b>{s.stars}</b>
+          <small>نجوم</small>
+        </div>
+        <div>
+          <b>{s.stars * 10}</b>
+          <small>خبرة</small>
+        </div>
+        <div>
+          <Mark name="trophy" />
+          <b>{s.wins}</b>
+          <small>كؤوس</small>
+        </div>
+      </div>
       <progress value={level === 7 ? 25 : s.stars % 25} max={25} />
       <p>
         {mastered(s).length} كلمة متقنة · {Object.keys(s.lessons).length} درس · أفضل نتيجة{' '}
         {Math.max(0, ...(Object.values(s.best) as number[]))}
       </p>
+      <h3>
+        أوسمتي　
+        <bdi dir="ltr">
+          {s.badges.length} / {badges.length}
+        </bdi>
+      </h3>
+      <p>اضغط على الوسام لمعرفة طريقة الحصول عليه</p>
       <div className="worlds badges">
         {badges.map((name, i) => (
-          <button disabled key={i} style={{ opacity: s.badges.includes(i) ? 1 : 0.48 }}>
-            <Icon n={s.badges.includes(i) ? [14, 0, 1, 19, 8, 22, 17, 4, 20, 18, 11, 13, 24, 9, 0][i] : 23} />
+          <button
+            key={i}
+            aria-expanded={badge === i}
+            onClick={() => setBadge(badge === i ? null : i)}
+            aria-label={
+              name + (s.badges.includes(i) ? '، حصلت عليه' : '، مقفل') + (badge === i ? '، ' + hints[i] : '')
+            }
+            className={s.badges.includes(i) ? 'earned' : 'locked'}
+          >
+            <Icon n={[14, 0, 1, 19, 8, 22, 17, 4, 20, 18, 11, 13, 24, 9, 3][i]} />
             {name}
+            {badge === i ? (
+              <small>{hints[i]}</small>
+            ) : s.badges.includes(i) ? (
+              <Mark name="check" size={16} />
+            ) : (
+              <Mark name="lock" size={15} />
+            )}
           </button>
         ))}
       </div>
@@ -32,7 +95,7 @@ export function Achievements({ stats: s, go }: any) {
     </div>
   )
 }
-export function Learn({ stats, log, go, race, initial, choose }: any) {
+export function Learn({ stats, log, initial, choose }: any) {
   const [cat, C] = useState(initial),
     [index, I] = useState(-1),
     [pool, P] = useState<Word[]>([]),
@@ -71,6 +134,9 @@ export function Learn({ stats, log, go, race, initial, choose }: any) {
     teach(w.say)
     log({ id: crypto.randomUUID(), word: w.id })
   }, [w, !!quiz])
+  useEffect(() => {
+    window.scrollTo(0, 0)
+  }, [cat, index >= 0, !!quiz, quiz?.done])
   function question(a: Word[], i = 0, right = 0, l = level) {
     const target = a[i % a.length]
     let fs = forms(target).filter((f) => !['true', 'yes', 'sentence'].includes(f))
@@ -177,17 +243,28 @@ export function Learn({ stats, log, go, race, initial, choose }: any) {
   if (w)
     return (
       <div className="panel study">
-        <button className="minor" onClick={() => I(-1)}>
-          كل البطاقات
-        </button>
-        <h3>
-          {titles[w.cat]} ·{' '}
+        <div className="studyHeader">
+          <button
+            className="minor"
+            onClick={() => {
+              hush()
+              I(-1)
+            }}
+          >
+            <Mark name="back" size={15} />
+            كل البطاقات
+          </button>
+          <h3>{titles[w.cat]}</h3>
           <bdi dir="ltr">
             {index + 1} / {pool.length}
           </bdi>
-        </h3>
+        </div>
         <progress value={index + 1} max={pool.length} />
-        <button className="poster" onClick={() => replayWord(w.say)}>
+        <button
+          className="poster"
+          aria-label={playLabel('استمع إلى ' + w.en)}
+          onClick={() => replayWord(w.say)}
+        >
           <Art code={w.art} />
           {w.cat === 3 && <Art code={letterWord(w).art} />}
         </button>
@@ -197,8 +274,11 @@ export function Learn({ stats, log, go, race, initial, choose }: any) {
         </h1>
         <h2>{w.ar}</h2>
         <button className="phrase" onClick={() => replayWord(w.id, false, true)}>
-          <bdi dir="ltr">{w.example}</bdi>
-          <small>{w.meaning}</small>◖))
+          <Mark name="sound" size={24} />
+          <span>
+            <bdi dir="ltr">{w.example}</bdi>
+            <small>{w.meaning}</small>
+          </span>
         </button>
         {w.cat === 3 && (
           <button onClick={() => replayWord(letterWord(w).say)}>اسمع الحرف في كلمة {letterWord(w).en}</button>
@@ -207,10 +287,17 @@ export function Learn({ stats, log, go, race, initial, choose }: any) {
           <button onClick={() => replayWord('box')}>صوت كْس في نهاية Box</button>
         )}
         <div className="row">
-          <button onClick={() => replayWord(w.say)}>{playLabel('اسمع مرة ثانية')}</button>
+          <button onClick={() => replayWord(w.say)}>
+            <Mark name="sound" size={18} />
+            {playLabel('اسمع مرة ثانية')}
+          </button>
           <button onClick={() => replayWord(w.say, true)}>ببطء</button>
-          <button onClick={() => log({ id: crypto.randomUUID(), word: w.id, favorite: true })}>
-            {stats.favorite[w.id] ? '★ مفضلة' : '☆ أضف'}
+          <button
+            aria-pressed={!!stats.favorite[w.id]}
+            onClick={() => log({ id: crypto.randomUUID(), word: w.id, favorite: true })}
+          >
+            <Mark name="star" size={18} />
+            {stats.favorite[w.id] ? 'مفضلة' : 'أضف'}
           </button>
         </div>
         <div className="row">
@@ -231,6 +318,7 @@ export function Learn({ stats, log, go, race, initial, choose }: any) {
     return (
       <div className="panel">
         <button className="minor" onClick={() => visit(-1)}>
+          <Mark name="back" size={15} />
           كل العوالم
         </button>
         <h1>
@@ -259,7 +347,8 @@ export function Learn({ stats, log, go, race, initial, choose }: any) {
                         <span>
                           <Art code={v.art} />
                         </span>
-                        <bdi>{v.en}</bdi>
+                        <bdi dir="ltr">{v.en}</bdi>
+                        {stats.seen[v.id] && <Mark name="check" size={14} />}
                         {cat === -2 && <small>{stats.due[v.id] <= Date.now() ? 'راجع الآن' : 'لاحقًا'}</small>}
                       </button>
                     ))}
@@ -273,8 +362,15 @@ export function Learn({ stats, log, go, race, initial, choose }: any) {
     )
   return (
     <div className="panel">
-      <Owl pose={8} />
-      <h1>خريطة التعلّم</h1>
+      <div className="panelTitle">
+        <Owl pose={8} />
+        <div>
+          <h1>خريطة التعلّم</h1>
+          <small>
+            {Object.keys(stats.seen).length} كلمة تعلّمتها · {mastered(stats).length} كلمة أتقنتها
+          </small>
+        </div>
+      </div>
       <div className="row">
         <button onClick={() => visit(-2)}>كلماتي التي أراجعها · {review(stats).length}</button>
         <button onClick={() => visit(-3)}>★ المفضلة</button>
@@ -282,20 +378,22 @@ export function Learn({ stats, log, go, race, initial, choose }: any) {
       <button className="gold" onClick={() => visit(-4)}>
         اختبرني في الكلمات التي تعلّمتها
       </button>
-      <h3>اختر مستوى البداية</h3>
-      <select
-        value={level}
-        onChange={(e) => {
-          L(+e.target.value)
-          localStorage.genLevel = e.target.value
-        }}
-      >
-        {levels.map((l, i) => (
-          <option key={l} value={i}>
-            {l}
-          </option>
-        ))}
-      </select>
+      <label className="levelChoice">
+        مستوى البداية
+        <select
+          value={level}
+          onChange={(e) => {
+            L(+e.target.value)
+            localStorage.genLevel = e.target.value
+          }}
+        >
+          {levels.map((l, i) => (
+            <option key={l} value={i}>
+              {l}
+            </option>
+          ))}
+        </select>
+      </label>
       <Worlds stats={stats} select={visit} />
     </div>
   )

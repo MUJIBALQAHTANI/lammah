@@ -324,12 +324,17 @@ test('voice priority, replay, mute, Gulf greeting, name recordings and private f
   await next()
   assert(!heard.some((x) => x.endsWith('dark-blue.mp3')))
   assert.equal(audio.playLabel('replay'), 'تشغيل النطق')
+  const states = []
+  const unsubscribe = audio.followVoice(() => states.push(audio.voiceActive()))
+  assert.equal(audio.voiceActive(), false)
   audio.enableNarration()
   audio.prompt(blue)
   await next()
   assert.equal(heard.at(-1), '/lammah/g/en/dark-blue.mp3')
   assert.deepEqual(JSON.parse(localStorage.geniusSound), [false, true, true, false, true])
   audio.change(0)
+  assert.deepEqual(states, [true, false])
+  unsubscribe()
   const before = heard.length
   audio.prompt(blue)
   await next()

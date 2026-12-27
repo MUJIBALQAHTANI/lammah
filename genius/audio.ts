@@ -49,7 +49,23 @@ function get(file: string) {
   }
   return cache.get(file)
 }
+// Only animate the waveform while the educational voice is playing.
+let narrating = false
+const listeners = new Set<() => void>()
+export const voiceActive = () => narrating
+export function followVoice(fn: () => void) {
+  listeners.add(fn)
+  return () => {
+    listeners.delete(fn)
+  }
+}
+function showVoice(value: boolean) {
+  if (narrating === value) return
+  narrating = value
+  listeners.forEach((fn) => fn())
+}
 export function hush() {
+  showVoice(false)
   sequence++
   priority = 0
   if (talking) synth?.cancel()
@@ -135,6 +151,7 @@ function talk(lines: Line[], rank: number, channel: number) {
   if (level) level.gain.value = 0.012
   async function next() {
     if (id !== sequence) return
+    showVoice(false)
     const a = lines.shift()
     if (!a || !allowed(channel)) {
       hush()
@@ -157,11 +174,15 @@ function talk(lines: Line[], rank: number, channel: number) {
           }
         }
         voice.start()
+        showVoice(channel === 1)
         return
       }
     }
     if (a.file && typeof Audio !== 'undefined') {
       const clip = (media = new Audio('/lammah/' + a.file))
+      clip.onplaying = () => {
+        if (sequence === id && media === clip) showVoice(channel === 1)
+      }
       clip.playbackRate = a.slow ? 0.76 : 1
       clip.onended = () => {
         if (sequence === id && media === clip) {
@@ -203,6 +224,9 @@ function talk(lines: Line[], rank: number, channel: number) {
           talking = false
           void next()
         }
+      }
+      u.onstart = () => {
+        if (sequence === id && talking) showVoice(channel === 1)
       }
       synth.speak(u)
       // Some mobile engines never dispatch end when the selected locale is unavailable.

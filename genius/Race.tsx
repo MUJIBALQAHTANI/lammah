@@ -1,16 +1,17 @@
 import { useEffect, useState, useRef } from 'react'
 import { Portrait } from '../app/Portrait'
-import { levels, titles, modes, words, byId } from './catalog'
+import { levels, titles, modes, words, byId, artFor } from './catalog'
 import { defaults } from './questions'
-import { Art, Board, Icon, Owl, Worlds } from './Board'
-import { say, teach, fx, call, count, hush, theme, warm } from './audio'
-import { read, mastered } from './stats'
+import { Mark } from './Marks'
+import { RaceHud, Results, Stage, colors } from './RaceView'
+import { Art, Board, Owl, Worlds } from './Board'
+import { teach, fx, call, count, hush, theme, warm } from './audio'
+import { read } from './stats'
 export const send = (ws: WebSocket | undefined, body: any) => {
   if (ws?.readyState === 1) ws.send(JSON.stringify({ path: 'genius', body }))
 }
 export const endpoint = API.replace(/^http/, 'ws') + '/ws'
 const link = 'https://mujibalqahtani.github.io/lammah/genius/'
-const colors = ['#34efcf', '#ffc25a', '#fc75be', '#8abaff']
 const now = () => performance.now()
 const images = new Map<number, Promise<boolean>>()
 async function launch(i: number) {
@@ -50,108 +51,6 @@ async function prepare(packs: number[], sounds: string[]) {
   )
   return ready.every(Boolean)
 }
-function Results({ s, send, go, again, stats, previous }: any) {
-  const list = s.scores,
-    winners = list.filter((r: any) => r.place === 1)
-  const me = list.find((r: any) => r.id === s.me)
-  const solo = list.length === 1
-  const leader = s.leader === s.me
-  const improved = me && me.right > previous
-  return (
-    <div className="panel results">
-      <div className="rain">
-        {Array.from({ length: 34 }, (_, i) => (
-          <i
-            key={i}
-            style={{
-              left: ((i * 29) % 100) + '%',
-              animationDelay: i * 0.065 + 's',
-              background: colors[i % 4],
-            }}
-          />
-        ))}
-      </div>
-      <Owl pose={7} />
-      <h1>
-        {s.config.mode === 5
-          ? 'أكملتم التدريب!'
-          : solo
-            ? 'أكملت الجولة!'
-            : winners.length > 1
-              ? 'تعادل الأبطال'
-              : 'عبقري الجولة'}
-      </h1>
-      <div className="podium">
-        {list.map((r: any, i: number) => (
-          <div key={r.id} style={{ order: [2, 1, 3, 4][i] }}>
-            {r.place === 1 && <img className="goldCrown" src="/lammah/icon-192.png" alt="تاج الجولة" />}
-            <Portrait n={r.pic} />
-            <bdi>{r.name}</bdi>
-            <strong style={{ height: Math.max(38, 90 - r.place * 13) }}>{r.place}</strong>
-          </div>
-        ))}
-      </div>
-      {me && (
-        <p>
-          {improved ? 'رقم شخصي جديد!' : 'أفضل رقم سابق'}　{previous}　·　★ {me.right} نجمة
-        </p>
-      )}
-      {list.map((r: any) => (
-        <div className="rowScore" key={r.id}>
-          <Portrait n={r.pic} />
-          <div>
-            <bdi>{r.name}</bdi> · {r.place}　★ {r.right}　✓ {r.right}　✕ {r.wrong}
-            <small>
-              دقّة {r.accuracy}٪ · {(r.ms / 1000).toFixed(1)} ث · سلسلة {r.best}
-              {r.moves ? ' · ' + r.moves + ' محاولة' : ''}
-            </small>
-          </div>
-        </div>
-      ))}
-      {me && (
-        <p>
-          أتقنت {mastered(stats).length} كلمة · للمراجعة {Object.keys(stats.due).length}
-        </p>
-      )}
-      {leader && (
-        <button className="gold" onClick={again}>
-          العب مرة أخرى
-        </button>
-      )}
-      {!me && !s.queue && <button onClick={() => send('seat')}>المشاركة في الجولة القادمة</button>}
-      {s.queue > 0 && <p>دورك في الانتظار {s.queue}</p>}
-      {leader && (
-        <button onClick={() => send('again')}>
-          {s.solo ? 'تحدٍّ جديد · تغيير القسم' : 'تبديل اللاعبين وتغيير القسم'}
-        </button>
-      )}
-      {!leader && me && <button onClick={() => send('watch')}>اترك مقعدي</button>}
-      {me && (
-        <div className="row">
-          <small>
-            متقنة ·{' '}
-            {mastered(stats)
-              .slice(-6)
-              .map((w) => w.en)
-              .join(' · ') || 'واصل التدريب'}
-          </small>
-          <small>
-            مراجعة ·{' '}
-            {Object.keys(stats.due)
-              .slice(-6)
-              .map((k) => byId.get(k)?.en)
-              .join(' · ') || 'أحسنت!'}
-          </small>
-        </div>
-      )}
-      <div className="row">
-        <button onClick={() => go('review')}>راجع أخطاءك</button>
-        <button onClick={() => go('learn')}>تعلّم معي</button>
-        <button onClick={() => go('home')}>القائمة</button>
-      </div>
-    </div>
-  )
-}
 function Setting({ title, options, value, update }: any) {
   return (
     <label>
@@ -179,7 +78,20 @@ function Lobby({ s, act, stats, notify }: any) {
     if (patch.cat !== undefined && c.mode === 4 && patch.cat !== 29) config.mode = 1
     act('settings', { config, adapt })
   }
+  const pending = s.seats.filter((p: any) => p.id !== s.leader && (!p.ready || !p.online))
+  const description = [
+    'أول من يصل إلى ' + c.count + ' إجابات صحيحة يفوز.',
+    'اجمع أكبر عدد من الإجابات الصحيحة قبل انتهاء الوقت.',
+    'أجب عن ' + c.count + ' سؤالًا بأعلى دقة ممكنة.',
+    'اكتشف الأزواج بأقل عدد من المحاولات.',
+    'أسئلة متنوعة من أكثر من عالم في سباق واحد.',
+    'جرّب وأعد المحاولة بلا وقت ولا خسارة.',
+  ][c.mode]
   const join = () => act('seat')
+  const showWorlds = (open: boolean) => {
+    W(open)
+    window.scrollTo(0, 0)
+  }
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(link)
@@ -192,26 +104,36 @@ function Lobby({ s, act, stats, notify }: any) {
     return (
       <div className="panel">
         <h1>{cap ? 'اختر عالمك' : 'اقترح عالمًا'}</h1>
-        <button onClick={() => W(false)}>رجوع</button>
+        <button onClick={() => showWorlds(false)}>رجوع</button>
         <Worlds
           stats={stats}
           active={c.cat}
           select={(i) => {
             cap ? edit({ cat: i }) : act('suggest', { cat: i })
-            W(false)
+            showWorlds(false)
           }}
         />
       </div>
     )
   return (
-    <div className="panel lobby">
-      <Owl pose={s.solo ? 2 : 5} />
-      <h1>{s.solo ? 'تحدّي نفسك' : 'ساحة العباقرة'}</h1>
+    <div className={'panel lobby' + (s.solo ? ' soloLobby' : '')}>
+      <div className="panelTitle">
+        <Owl pose={s.solo ? 2 : 5} />
+        <div>
+          <h1>{s.solo ? 'تحدَّ نفسك' : 'ساحة العباقرة'}</h1>
+          <small>
+            {s.solo ? (
+              'اختر عالمك واضبط التحدّي'
+            ) : (
+              <>
+                <bdi dir="ltr">{s.seats.length} / 4</bdi> مقاعد · {s.watching} يشاهدون · {s.waiting} ينتظرون
+              </>
+            )}
+          </small>
+        </div>
+      </div>
       {!s.solo && (
         <>
-          <small>
-            {s.seats.length} لاعبين · {s.watching} يشاهدون · {s.waiting} ينتظرون
-          </small>
           <div className="seats">
             {[0, 1, 2, 3].map((i) => {
               const p = s.seats[i]
@@ -219,7 +141,8 @@ function Lobby({ s, act, stats, notify }: any) {
                 <button
                   key={i}
                   data-seat={i}
-                  style={{ borderColor: colors[i] }}
+                  className={p ? 'occupied' + (p.id === s.me ? ' self' : '') : 'empty'}
+                  style={{ '--t': colors[i] } as React.CSSProperties}
                   disabled={!!p || !!me}
                   onClick={join}
                 >
@@ -228,21 +151,28 @@ function Lobby({ s, act, stats, notify }: any) {
                       <Portrait n={p.pic} />
                       <div>
                         <bdi>{p.name}</bdi>
-                        {p.id === s.me ? ' · أنت' : ''}
-                        <small>
-                          {!p.online
-                            ? 'يعود قريبًا'
-                            : p.id === s.leader
-                              ? '♛ القائد · متصل'
-                              : p.ready
-                                ? '✓ جاهز'
-                                : '● متصل'}
+                        {p.id === s.me && <em>أنت</em>}
+                        <small className={p.online && (p.ready || p.id === s.leader) ? 'isReady' : ''}>
+                          {!p.online ? (
+                            'يعود قريبًا'
+                          ) : p.id === s.leader ? (
+                            <>
+                              <Mark name="crown" size={16} /> القائد
+                            </>
+                          ) : p.ready ? (
+                            '✓ جاهز'
+                          ) : (
+                            'بانتظار الجاهزية'
+                          )}
                         </small>
                         {p.suggest != null && <small>يرشّح {titles[p.suggest]}</small>}
                       </div>
                     </>
                   ) : (
-                    <>＋ انضم للتحدّي</>
+                    <>
+                      <Mark name="plus" size={16} />
+                      {me ? 'مقعد متاح' : 'انضم للتحدّي'}
+                    </>
                   )}
                 </button>
               )
@@ -250,8 +180,15 @@ function Lobby({ s, act, stats, notify }: any) {
           </div>
         </>
       )}
-      <button className="chooseCat" disabled={!me} onClick={() => W(true)}>
-        {cap ? 'القسم' : me ? 'اقترح قسمًا' : 'القسم'} · {titles[c.cat]}　◀
+      <button className="chooseCat" disabled={!me} onClick={() => showWorlds(true)}>
+        <span className="worldMark">
+          <Art code={artFor[c.cat]} />
+        </span>
+        <span>
+          <small>{cap ? 'اختر القسم' : me ? 'اقترح قسمًا' : 'القسم'}</small>
+          {titles[c.cat]}
+        </span>
+        {me && <Mark name="next" size={20} />}
       </button>
       {cap ? (
         <div className="settings">
@@ -283,8 +220,8 @@ function Lobby({ s, act, stats, notify }: any) {
               update={(count: number) => edit({ count })}
             />
           )}
-          {s.solo && c.mode !== 3 && (
-            <label>
+          {s.solo && c.mode !== 3 && c.mode !== 5 && (
+            <label className="autoLevel">
               <input type="checkbox" checked={s.adapt} onChange={() => edit({}, !s.adapt)} /> مستوى تلقائي
             </label>
           )}
@@ -295,13 +232,12 @@ function Lobby({ s, act, stats, notify }: any) {
           {[0, 2].includes(c.mode) && ' · ' + c.count + ' أسئلة'}
         </p>
       )}
+      <p className="goalText">
+        {cap && pending.length ? 'ننتظر جاهزية ' + pending.map((p: any) => p.name).join('، ') : description}
+      </p>
       {cap ? (
-        <button
-          className="gold start"
-          disabled={s.seats.some((a: any) => a.id !== s.me && (!a.ready || !a.online))}
-          onClick={() => act('start')}
-        >
-          بدء الجولة
+        <button className="gold start" disabled={!!pending.length} onClick={() => act('start')}>
+          <Mark name="play" size={18} /> بدء الجولة
         </button>
       ) : me ? (
         <button className="gold ready" onClick={() => act('ready', { value: !me.ready })}>
@@ -309,13 +245,16 @@ function Lobby({ s, act, stats, notify }: any) {
         </button>
       ) : (
         <button className="gold" onClick={() => act(s.queue ? 'watch' : 'seat')}>
-          {s.queue ? 'إلغاء الانتظار · ' + s.queue : 'انضم للتحدّي'}
+          {s.queue ? 'إلغاء الانتظار · ' + s.queue : s.seats.length === 4 ? 'انتظر مقعدًا' : 'انضم للتحدّي'}
         </button>
       )}
       {!s.solo && (
-        <div className="row">
+        <div className="roomLinks">
           {me && <button onClick={() => act('watch')}>مغادرة المقعد</button>}
-          <button onClick={copy}>نسخ الرابط</button>
+          <button onClick={copy}>
+            <Mark name="copy" size={16} />
+            نسخ الرابط
+          </button>
           <button
             onClick={() =>
               navigator.share
@@ -323,6 +262,7 @@ function Lobby({ s, act, stats, notify }: any) {
                 : copy()
             }
           >
+            <Mark name="share" size={16} />
             دعوة الأصدقاء
           </button>
         </div>
@@ -330,14 +270,15 @@ function Lobby({ s, act, stats, notify }: any) {
     </div>
   )
 }
-export function Race({ name, pic, id, join, cat, go, stats, log, notify }: any) {
+export function Race({ name, pic, id, join, cat, go, stats, log, notify, setCompeting }: any) {
   const [s, State] = useState<any>(),
     [online, Online] = useState(false),
     [clock, Clock] = useState(0)
   const sock = useRef<WebSocket | undefined>(undefined),
     prev = useRef(0),
     restart = useRef(false),
-    waiting = useRef(false),
+    resultsId = useRef(''),
+    timeBase = useRef({ stamp: 0, received: 0 }),
     heard = useRef(''),
     lastComment = useRef(0)
   const act = (op: string, body = {}) => send(sock.current, { op, ...body })
@@ -389,12 +330,12 @@ export function Race({ name, pic, id, join, cat, go, stats, log, notify }: any) 
         attempt = 0
         resume = true
         Online(true)
-        a.received = now()
+        timeBase.current = { stamp: a.now, received: now() }
         State(a)
         Clock(a.now)
         if (restart.current && a.phase === 'lobby') {
           restart.current = false
-          if (a.leader === a.me && a.solo) act('start')
+          if (a.leader === a.me && a.seats.length === 1) act('start')
         }
       }
       ws.onclose = () => {
@@ -405,14 +346,12 @@ export function Race({ name, pic, id, join, cat, go, stats, log, notify }: any) 
       }
     }
     dial()
-    const tick = window.setInterval(() => Clock((n: number) => n + 125), 125)
     function visible() {
       if (!document.hidden && sock.current?.readyState === 1) act('sync')
     }
     document.addEventListener('visibilitychange', visible)
     return () => {
       stop = true
-      clearInterval(tick)
       clearTimeout(timer)
       document.removeEventListener('visibilitychange', visible)
       act('leave')
@@ -424,9 +363,26 @@ export function Race({ name, pic, id, join, cat, go, stats, log, notify }: any) 
   const phase = s?.phase,
     c = s?.config,
     me = s?.seats.find((a: any) => a.id === s.me)
-  const second = s
-    ? Math.ceil(Math.max(0, (phase === 'count' ? s.start : phase === 'load' ? s.due : s.end) - clock) / 1000)
-    : 0
+  const playing = phase === 'play' || phase === 'count' || phase === 'load'
+  useEffect(() => {
+    setCompeting(playing && !!me)
+  }, [playing, !!me, setCompeting])
+  useEffect(() => {
+    window.scrollTo(0, 0)
+  }, [phase])
+  const deadline = phase === 'count' ? s.start : phase === 'load' ? s.due : s?.end || 0
+  const second = Math.max(0, Math.ceil((deadline - clock) / 1000))
+  const launchCue = phase === 'play' && clock - s.start < 750
+  // Use the last server timestamp between messages. Wake only on a visible change.
+  useEffect(() => {
+    if (!playing || (!second && !launchCue)) return
+    const { stamp, received } = timeBase.current
+    const serverNow = () => stamp + now() - received
+    const boundary = second ? deadline - (second - 1) * 1000 : Infinity
+    const target = launchCue ? Math.min(s.start + 750, boundary) : boundary
+    const timer = window.setTimeout(() => Clock(serverNow()), Math.max(1, target - serverNow() + 1))
+    return () => window.clearTimeout(timer)
+  }, [playing, second, deadline, launchCue, s?.start, clock])
   const score = s?.scores.find((a: any) => a.id === s.me)
   const code = c ? [c.mode, c.level, c.cat, c.seconds, c.count].join(':') : ''
   const feedback = s?.feedback
@@ -469,7 +425,8 @@ export function Race({ name, pic, id, join, cat, go, stats, log, notify }: any) 
       fx('launch')
       theme(true)
     } else theme(false)
-    if (phase === 'result') {
+    if (phase === 'result' && resultsId.current !== s.round) {
+      resultsId.current = s.round
       const winners = s.scores.filter((a: any) => a.place === 1)
       hush()
       fx('win')
@@ -525,23 +482,13 @@ export function Race({ name, pic, id, join, cat, go, stats, log, notify }: any) 
   return (
     <>
       {!online && <div className="offline">نستعيد اتصالك…</div>}
-      {phase === 'play' && clock - s.start < 750 && <div className="goCue">انطلق!</div>}
+      {launchCue && <div className="goCue">انطلق!</div>}
       {phase === 'lobby' ? (
-        <Lobby {...{ s, act, stats, notify }} />
-      ) : phase === 'load' || phase === 'count' ? (
-        <div className="panel">
-          <Owl pose={phase === 'load' ? 5 : 2} />
-          <h2>{phase === 'load' ? 'نجهّز السباق معًا' : 'استعدّوا يا عباقرة'}</h2>
-          <div className="digits" key={second}>
-            {phase === 'load' ? second + ' ث' : second > 3 ? '✦' : second || 'انطلق!'}
-          </div>
-          {phase === 'load' &&
-            s.seats.map((x: any) => (
-              <p key={x.id}>
-                {x.name} {x.loaded ? '✓' : '…'}
-              </p>
-            ))}
+        <div className="roomWrap" inert={!online}>
+          <Lobby {...{ s, act, stats, notify }} />
         </div>
+      ) : phase === 'load' || phase === 'count' ? (
+        <Stage room={s} seconds={second} />
       ) : phase === 'result' ? (
         <Results
           {...{
@@ -557,71 +504,13 @@ export function Race({ name, pic, id, join, cat, go, stats, log, notify }: any) 
           }}
         />
       ) : (
-        <div className="contest">
-          <div className="metrics">
-            <span>
-              {titles[c.cat]}
-              <small>{levels[s.level ?? c.level]}</small>
-            </span>
-            <strong
-              className={second <= 5 && s.end ? 'pulse' : ''}
-              style={{
-                color:
-                  !s.end || second > c.seconds / 2
-                    ? '#68ffcf'
-                    : second > 10
-                      ? '#ffdc59'
-                      : second > 5
-                        ? '#ffa451'
-                        : '#ff677f',
-              }}
-            >
-              {s.end ? second + ' ث' : '∞'}
-            </strong>
-            <b>
-              ✓ {score?.right ?? 0}　★ {score?.right ?? 0}
-            </b>
-          </div>
-          <div className="track">
-            {s.seats.map((p: any, i: number) => {
-              const r = s.scores.find((q: any) => q.id === p.id)!
-              const goal =
-                c.mode === 3
-                  ? 3 + c.level
-                  : c.mode === 0 || c.mode === 2
-                    ? c.count
-                    : Math.max(10, front.right + 1)
-              return (
-                <div key={p.id} style={{ '--t': colors[i] } as any}>
-                  <bdi>
-                    {r.place} · {p.id === s.me ? 'أنت' : p.name}
-                  </bdi>
-                  <div className="lane">
-                    <span style={{ left: Math.min(1, r.right / goal) * 92 + '%' }}>
-                      <i key={r.right}>
-                        <Portrait n={p.pic} />
-                      </i>
-                    </span>
-                  </div>
-                  <strong>{r.right}</strong>
-                </div>
-              )
-            })}
-            <small>
-              {c.mode === 0 && c.count - score?.right <= 2
-                ? 'باقي لك ' + (c.count - score.right) + ' على التاج'
-                : s.scores.length > 1 && front.right
-                  ? front.place === s.scores[1].place
-                    ? 'التحدّي متقارب!'
-                    : 'يتقدّم ' + front.name
-                  : modes[c.mode]}
-            </small>
-          </div>
+        <div className={'contest' + (c.mode === 5 && s.leader === s.me ? ' practice' : '')} inert={!online}>
+          <RaceHud s={s} second={second} />
           {!me ? (
-            <div className="panel">
+            <div className="panel spectate">
               <Owl pose={5} />
               <h2>تشاهد السباق مباشرة</h2>
-              <button onClick={() => act(queued ? 'watch' : 'seat')}>
+              <button className="gold" onClick={() => act(queued ? 'watch' : 'seat')}>
                 {queued ? 'أنت في الانتظار · ' + s.queue : 'المشاركة في الجولة القادمة'}
               </button>
             </div>
@@ -633,6 +522,7 @@ export function Race({ name, pic, id, join, cat, go, stats, log, notify }: any) 
                 token: s.token,
                 feedback,
                 attempt: s.token,
+                online,
                 urgent: !!s.end && second <= 5,
                 onPick: (pick: number[]) => act('answer', { round: s.round, token: s.token, pick }),
                 onFlip: (flip: number) => act('answer', { round: s.round, token: s.token, flip }),
@@ -641,7 +531,11 @@ export function Race({ name, pic, id, join, cat, go, stats, log, notify }: any) 
           ) : (
             <h2>أحسنت! ننتظر بقية اللاعبين</h2>
           )}
-          {c.mode === 5 && s.leader === s.me && <button onClick={() => act('finish')}>إنهاء التدريب</button>}
+          {c.mode === 5 && s.leader === s.me && (
+            <button className="endTraining" onClick={() => act('finish')}>
+              إنهاء التدريب
+            </button>
+          )}
         </div>
       )}
     </>

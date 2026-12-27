@@ -1,13 +1,18 @@
 import { useState, useEffect, useRef } from 'react'
 import { createRoot } from 'react-dom/client'
 import { Portrait, portraits } from '../app/Portrait'
-import { Icon, Art, Owl } from './Board'
+import { Mark } from './Marks'
+import { Icon, Owl } from './Board'
 import { Race, send, endpoint } from './Race'
 import { Achievements, Learn } from './Learn'
 import { read, record } from './stats'
 import { change, channels, call, fx, hush, prefs, unlock, replayWord, playLabel, narrationOff } from './audio'
 import './style.css'
+import './play.css'
 const names = ['معجب', 'ريان', 'نايف', 'نورة', 'سارة', 'ليان', 'سلمان', 'فارس']
+const presetPhotos = [4, 7, 8, 2, 0, 1, 5, 11]
+const autoName = (pic: number) => names[presetPhotos.indexOf(pic)] ?? portraits[pic] ?? names[0]
+const art = ['book', 'rocket', 'flag', 'eye', 'help', 'trophy'] as const
 const tiles = ['تعلّم معي', 'العب بمفردك', 'تحدَّ أصحابك', 'شاهد المنافسة', 'كيف ألعب؟', 'إنجازاتي']
 const identity = localStorage.playerId || crypto.randomUUID()
 localStorage.playerId = identity
@@ -25,9 +30,20 @@ function Genius() {
     [pop, D] = useState(''),
     [presence, V] = useState<any>(),
     [award, A] = useState('')
+  const [competing, setCompeting] = useState(false)
+  const modal = useRef<HTMLDialogElement>(null)
+  useEffect(() => {
+    const el = modal.current
+    if (!el || !pop) return
+    el.showModal()
+    return () => el.close()
+  }, [pop])
+  useEffect(() => {
+    if (!competing && pop === 'leave') D('')
+  }, [competing, pop])
   const [, refresh] = useState(0),
     first = useRef(true)
-  const id = profile(name || names[pic % 8])
+  const id = profile(name || autoName(pic))
   const [stats, Stats] = useState(() => read(id))
   const timeout = useRef(0)
   const notify = (msg: string) => {
@@ -39,7 +55,10 @@ function Genius() {
     Stats(record(id, event))
   }
   function go(page: string) {
-    if (page !== 'race') sessionStorage.removeItem('activeG')
+    if (page !== 'race') {
+      sessionStorage.removeItem('activeG')
+      setCompeting(false)
+    }
     if (page === 'home' || page === 'review' || (page === 'learn' && join)) hush()
     D('')
     Page(page)
@@ -50,7 +69,7 @@ function Genius() {
       D('help')
       return
     }
-    const nickname = name.trim() || names[pic % 8]
+    const nickname = name.trim() || autoName(pic)
     if (!/^[\p{L}\p{M}\p{N} ]{1,14}$/u.test(nickname) || !/[\p{L}]/u.test(nickname))
       return notify('اختر اسمًا قصيرًا من حروف')
     N(nickname)
@@ -90,14 +109,22 @@ function Genius() {
     }
   }, [page])
   useEffect(() => {
+    let awardTimer = 0
     const won = (e: any) => {
       A(e.detail)
-      setTimeout(() => A(''), 2350)
+      clearTimeout(awardTimer)
+      awardTimer = window.setTimeout(() => A(''), 2100)
     }
     window.addEventListener('award', won)
-    window.addEventListener('pageshow', (e) => {
+    const restore = (e: PageTransitionEvent) => {
       if (e.persisted) location.reload()
-    })
+    }
+    window.addEventListener('pageshow', restore)
+    return () => {
+      window.removeEventListener('award', won)
+      window.removeEventListener('pageshow', restore)
+      clearTimeout(awardTimer)
+    }
   }, [])
   useEffect(() => {
     const update = () => refresh((v) => v + 1)
@@ -124,21 +151,29 @@ function Genius() {
     >
       <nav>
         {page === 'home' ? (
-          <a href="/lammah/">‹ عرش التحدّي</a>
+          <a href="/lammah/">
+            <Mark name="back" size={18} />
+            عرش التحدّي
+          </a>
         ) : (
-          <button onClick={() => go('home')}>‹ القائمة</button>
+          <button onClick={() => (competing ? D('leave') : go('home'))}>
+            <Mark name="back" size={18} />
+            القائمة
+          </button>
         )}
-        {page !== 'home' && <span>سباق العباقرة</span>}
+        {page !== 'home' && (
+          <span>
+            <Mark name="crown" size={20} />
+            سباق العباقرة
+          </span>
+        )}
         <button
           className="speaker"
           onClick={() => D('sound')}
           aria-label={narrationOff() ? 'إعدادات الصوت، النطق متوقف' : 'إعدادات الصوت'}
         >
           {!prefs[0] && !prefs[1] && <b aria-hidden="true">!</b>}
-          <svg viewBox="0 0 24 24" width="22" fill="none" stroke="currentColor" strokeWidth="2">
-            <path d="M3 9h4l5-5v16l-5-5H3Z" fill="currentColor" />
-            <path d={prefs[0] ? 'M16 9l6 6m0-6-6 6' : 'M16 8q4 4 0 8m3-11q7 7 0 14'} />
-          </svg>
+          <Mark name={prefs[0] ? 'mute' : 'sound'} />
         </button>
       </nav>
       <div className="wrap">
@@ -153,34 +188,47 @@ function Genius() {
               <div className="identity">
                 <button onClick={() => D('avatar')} aria-label="تغيير الصورة">
                   <Portrait n={pic} />
-                  <i>＋</i>
+                  <i>
+                    <Mark name="edit" size={12} />
+                  </i>
                 </button>
                 <input
                   aria-label="اسم اللاعب"
                   maxLength={14}
                   autoComplete="off"
                   value={name}
-                  placeholder="اسمك أو اختر اسمًا"
+                  dir="auto"
+                  placeholder="اكتب اسمك أو اختر اسمًا"
                   onChange={(e) => rename(e.target.value)}
                 />
                 <button onClick={() => D('names')}>أسماء</button>
               </div>
               <div className="presence">
-                {presence
-                  ? '● ' +
-                    presence.total +
-                    ' متصل　·　' +
-                    presence.players +
-                    ' لاعبين　·　' +
-                    presence.watchers +
-                    ' مشاهدين'
-                  : 'نتصل بالساحة…'}
+                {presence ? (
+                  <>
+                    <span>
+                      <i />
+                      {presence.total} متصل
+                    </span>
+                    <span>
+                      <Mark name="people" size={16} />
+                      {presence.players} في الساحة
+                    </span>
+                    <span>
+                      <Mark name="eye" size={17} />
+                      {presence.watchers} يشاهدون
+                    </span>
+                  </>
+                ) : (
+                  'نتصل بالساحة…'
+                )}
               </div>
               <div className="choices">
                 {tiles.map((x, i) => (
                   <button key={x} onClick={() => choose(i)}>
-                    <Icon n={[4, 2, 3, 6, 7, 0][i]} />
-                    {x}
+                    <Mark name={art[i]} size={32} />
+                    <span>{x}</span>
+                    {i === 2 && <Mark name="next" size={22} />}
                   </button>
                 ))}
               </div>
@@ -190,7 +238,7 @@ function Genius() {
         ) : page === 'stats' ? (
           <Achievements stats={stats} go={go} />
         ) : page === 'race' ? (
-          <Race {...{ id, name, pic, join, cat, stats, go, log, notify }} />
+          <Race {...{ id, name, pic, join, cat, stats, go, log, notify, setCompeting }} />
         ) : (
           <Learn
             initial={page === 'review' ? -2 : -1}
@@ -200,18 +248,47 @@ function Genius() {
         )}
       </div>
       {pop && (
-        <div className="shade" onClick={() => D('')}>
-          <div role="dialog" aria-modal className="panel popup" onClick={(e) => e.stopPropagation()}>
+        <dialog
+          ref={modal}
+          className="shade"
+          aria-label={
+            pop === 'sound'
+              ? 'إعدادات الصوت'
+              : pop === 'avatar'
+                ? 'تغيير الصورة'
+                : pop === 'leave'
+                  ? 'مغادرة السباق'
+                  : pop === 'names'
+                    ? 'اختر اسمًا'
+                    : 'كيف ألعب؟'
+          }
+          onCancel={() => D('')}
+          onClick={() => D('')}
+        >
+          <div className="panel popup" onClick={(e) => e.stopPropagation()}>
             <button className="close" aria-label="إغلاق" onClick={() => D('')}>
-              ×
+              <Mark name="close" size={19} />
             </button>
-            {pop === 'avatar' ? (
+            {pop === 'leave' ? (
+              <>
+                <h2>تغادر السباق؟</h2>
+                <p>إذا خرجت الآن بتترك مقعدك. الوقت يستمر وأنت هنا.</p>
+                <div className="row">
+                  <button className="gold" onClick={() => D('')}>
+                    أكمل اللعب
+                  </button>
+                  <button onClick={() => go('home')}>مغادرة</button>
+                </div>
+              </>
+            ) : pop === 'avatar' ? (
               <>
                 <h2>اختر صورتك</h2>
                 <div className="avatars">
                   {portraits.map((a, i) => (
                     <button
                       key={i}
+                      aria-label={a}
+                      aria-pressed={pic === i}
                       onClick={() => {
                         P(i)
                         D('')
@@ -225,16 +302,17 @@ function Genius() {
             ) : pop === 'names' ? (
               <>
                 <h2>اختر اسمًا</h2>
-                <div className="choices">
+                <div className="nicknames">
                   {names.map((n, i) => (
                     <button
                       key={n}
                       onClick={() => {
-                        P([4, 7, 8, 2, 0, 1, 5, 11][i])
+                        P(presetPhotos[i])
                         rename(n)
                         D('')
                       }}
                     >
+                      <Portrait n={Number(localStorage['genPic:' + profile(n)] ?? presetPhotos[i])} />
                       {n}
                     </button>
                   ))}
@@ -245,10 +323,13 @@ function Genius() {
                 <h2>صوت المغامرة</h2>
                 {channels.map((title, i) => (
                   <label className="channel" key={title}>
-                    {title}
+                    <span>{title}</span>
                     <input type="checkbox" checked={prefs[i]} onChange={() => change(i)} />
                   </label>
                 ))}
+                {narrationOff() && (
+                  <p className="mutedNote">{prefs[0] ? 'كل الأصوات مكتومة' : 'نطق الأسئلة متوقف'}</p>
+                )}
                 <button className="gold testVoice" onClick={() => replayWord('apple')}>
                   {playLabel('جرّب النطق')} · <bdi>Apple</bdi>
                 </button>
@@ -279,7 +360,7 @@ function Genius() {
               </>
             )}
           </div>
-        </div>
+        </dialog>
       )}
       {notice && <aside role="status">{notice}</aside>}
       {award && (

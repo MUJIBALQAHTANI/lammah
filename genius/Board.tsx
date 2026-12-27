@@ -1,7 +1,17 @@
-import { useEffect, useState, useRef } from 'react'
-import { palette, byId, words, levels, artFor, titles, type Word } from './catalog'
+import { useEffect, useState, useRef, useSyncExternalStore } from 'react'
+import { Mark } from './Marks'
+import { palette, byId, words, byCat, artFor, titles } from './catalog'
 import type { Tile } from './questions'
-import { prompt, fx, teach, enableNarration, narrationOff, playLabel } from './audio'
+import {
+  prompt,
+  fx,
+  teach,
+  enableNarration,
+  narrationOff,
+  playLabel,
+  voiceActive,
+  followVoice,
+} from './audio'
 export function Owl({ pose = 0 }: { pose?: number }) {
   return (
     <span
@@ -127,33 +137,67 @@ export function Worlds({
   stats: any
   active?: number
 }) {
+  const [filter, setFilter] = useState(0)
   return (
-    <div className="worlds">
-      {titles.map((name, i) => {
-        const pool = words.filter((w) => w.cat === i),
-          seen = pool.filter((w) => stats.seen[w.id]).length
-        return (
-          <button key={i} className={active === i ? 'selected' : ''} onClick={() => select(i)}>
-            <span>
-              <Art code={artFor[i]} />
-            </span>
-            {name}
-            {pool.length > 0 && (
-              <small>
-                {seen} / {pool.length}
-              </small>
-            )}
+    <>
+      <div className="filters" role="group" aria-label="تصفية العوالم">
+        {['الكل', 'المفردات', 'التحدّيات'].map((label, i) => (
+          <button key={i} aria-pressed={i === filter} onClick={() => setFilter(i)}>
+            {label}
           </button>
-        )
-      })}
-    </div>
+        ))}
+      </div>
+      <div className="worlds categories">
+        {titles.map((name, i) => {
+          const pool = byCat[i]
+          if ((filter === 1 && !pool.length) || (filter === 2 && pool.length)) return null
+          const seen = pool.filter((w) => stats.seen[w.id]).length
+          return (
+            <button key={i} className={active === i ? 'selected' : ''} onClick={() => select(i)}>
+              <span>
+                <Art code={artFor[i]} />
+              </span>
+              {name}
+              {pool.length ? (
+                <>
+                  <small dir="ltr">
+                    {seen} / {pool.length}
+                  </small>
+                  <progress max={pool.length} value={seen} aria-label={name} />
+                </>
+              ) : (
+                <small>تحدٍّ</small>
+              )}
+            </button>
+          )
+        })}
+      </div>
+    </>
   )
 }
-export function Board({ card, token, feedback, onPick, onFlip, urgent = false, attempt, free = false }: any) {
+export function Board({
+  card,
+  token,
+  feedback,
+  onPick,
+  onFlip,
+  urgent = false,
+  attempt,
+  free = false,
+  online = true,
+}: any) {
   const [chain, chainSet] = useState<number[]>([]),
     [first, setFirst] = useState(-1)
   const sent = useRef(''),
     prev = useRef('')
+  const speaking = useSyncExternalStore(followVoice, voiceActive)
+  const [pending, setPending] = useState<{ token: string; index: number }>()
+  useEffect(() => {
+    if (!online) {
+      sent.current = ''
+      setPending(undefined)
+    }
+  }, [online])
   const [hint, Hint] = useState(false)
   const match = card.kind === 'match',
     order = card.kind === 'order',
@@ -166,15 +210,17 @@ export function Board({ card, token, feedback, onPick, onFlip, urgent = false, a
   }, [attempt])
   const selected = feedback?.pick || chain
   function hit(i: number) {
-    if (!token || feedback || sent.current === token) return
+    if (!online || !token || feedback || sent.current === token) return
     if (memory) {
       if (card.options[i].text || card.options[i].art) return
       sent.current = token
+      setPending({ token, index: i })
       onFlip(i)
       return
     }
     if (!order && !match) {
       sent.current = token
+      setPending({ token, index: i })
       onPick([i])
       return
     }
@@ -190,18 +236,34 @@ export function Board({ card, token, feedback, onPick, onFlip, urgent = false, a
     fx()
     if (next.filter(Number.isInteger).length === card.options.length) {
       sent.current = token
+      setPending({ token, index: i })
       onPick(next)
     }
   }
   const onlyAudio = card.voice && !card.stem.art && !card.stem.text
   const muted = narrationOff()
-  function replay() {
+  const tallWords = card.options.some((x: Tile) => (x.text?.length || 0) > 10)
+  const binary =
+    card.kind === 'pick' &&
+    card.options.length === 2 &&
+    card.options.every((x: Tile) => ['نعم', 'لا', 'صح', 'خطأ'].includes(x.text || ''))
+  const state = feedback ? (feedback.ok ? 'correct' : 'wrong') : ''
+  function replay(slow: boolean) {
     enableNarration()
-    if (feedback && w) teach(w.say, !muted)
-    else prompt(card, !muted)
+    if (feedback && w) teach(w.say, slow)
+    else prompt(card, slow)
   }
   return (
-    <div className="board">
+    <div
+      className={[
+        'board',
+        card.kind,
+        state,
+        speaking ? 'speaking' : '',
+        onlyAudio ? 'audioQuestion' : '',
+        card.stem.art ? 'illustrated' : '',
+      ].join(' ')}
+    >
       <div className="instruction">
         <Owl pose={feedback ? (feedback.ok ? 3 : 4) : urgent ? 6 : match ? 8 : 1} />
         <div>
@@ -225,31 +287,44 @@ export function Board({ card, token, feedback, onPick, onFlip, urgent = false, a
             </div>
           )}
         </div>
-        <button className="listen" aria-label={playLabel('اسمع مرة ثانية')} onClick={replay}>
-          <Icon n={11} />
+        <button
+          className="listen"
+          aria-label={playLabel(onlyAudio && !feedback ? 'اسمع ببطء' : 'اسمع مرة ثانية')}
+          onClick={() => replay(!!onlyAudio && !muted && !feedback)}
+        >
+          <Mark name={muted ? 'mute' : 'phones'} size={24} />
+          {onlyAudio && !muted && !feedback && <small>ببطء</small>}
         </button>
       </div>
       {!feedback && (card.stem.text || card.stem.art || onlyAudio) && (
-        <button type="button" className={'stem' + (onlyAudio && muted ? ' mutedVoice' : '')} onClick={replay}>
+        <button
+          type="button"
+          aria-label={!onlyAudio && !card.stem.text ? playLabel('اسمع السؤال') : undefined}
+          className={'stem' + (onlyAudio && muted ? ' mutedVoice' : '')}
+          onClick={() => replay(false)}
+        >
           <TileView tile={card.stem} />
           {onlyAudio && (
             <>
               {hint || muted ? (
                 <bdi dir="auto">{words.find((w) => w.say === card.voice)?.ar}</bdi>
               ) : (
-                <i className="bars">
+                <i className="bars" aria-hidden="true">
                   {[1, 3, 5, 2, 4, 1, 5, 3, 1].map((j, i) => (
-                    <i key={i} style={{ height: 10 + j * 7, animationDelay: i * 0.1 + 's' }} />
+                    <i key={i} style={{ height: 10 + j * 6 + '%', animationDelay: i * 0.07 + 's' }} />
                   ))}
                 </i>
               )}
-              <span className="listenText">{playLabel('اسمع مرة ثانية')}</span>
+              <span className="listenText">
+                <Mark name="sound" size={21} />
+                {playLabel('اسمع مرة ثانية')}
+              </span>
             </>
           )}
         </button>
       )}
       {muted && (!onlyAudio || feedback) && (
-        <button className="minor" onClick={replay}>
+        <button className="minor" onClick={() => replay(false)}>
           {playLabel('')}
         </button>
       )}
@@ -263,11 +338,26 @@ export function Board({ card, token, feedback, onPick, onFlip, urgent = false, a
           {selected.map((i: number) => card.options[i].text).join(' ') || '· · ·'}
         </div>
       )}
-      <div className={'answers ' + (memory ? 'memory' : match ? 'match' : '') + ' len' + card.options.length}>
+      <div
+        className={
+          'answers ' +
+          (memory ? 'memory' : match ? 'match' : '') +
+          ' len' +
+          card.options.length +
+          (tallWords ? ' long' : '') +
+          (binary ? ' binary' : '')
+        }
+      >
         {match && (
           <div>
             {card.left.map((a: Tile, i: number) => (
-              <button key={i} className={i === first ? 'lit' : ''} onClick={() => setFirst(i)}>
+              <button
+                key={i}
+                disabled={!!feedback || !token}
+                className={i === first ? 'lit' : Number.isInteger(selected[i]) ? 'linked' : ''}
+                aria-pressed={i === first}
+                onClick={() => setFirst(i === first ? -1 : i)}
+              >
                 <small>{i + 1}</small>
                 <TileView tile={a} />
               </button>
@@ -276,6 +366,7 @@ export function Board({ card, token, feedback, onPick, onFlip, urgent = false, a
         )}
         <div>
           {card.options.map((a: Tile, i: number) => {
+            const waiting = !!token && pending?.token === token && !feedback
             const picked = selected.indexOf(i),
               right = feedback?.key?.indexOf(i) ?? -1
             const shown = !!a.art || !!a.text
@@ -298,13 +389,14 @@ export function Board({ card, token, feedback, onPick, onFlip, urgent = false, a
                   : ''
             return (
               <button
-                className={cls}
+                className={waiting && pending?.index === i ? 'pending' : cls}
                 key={i}
                 aria-label={a.text || 'البطاقة ' + (i + 1)}
-                disabled={!token || !!feedback}
+                disabled={waiting || !token || !!feedback}
                 onClick={() => hit(i)}
               >
-                {memory && !shown ? <span>✦</span> : <TileView tile={a} />}
+                {binary && <Mark name={a.text === 'صح' || a.text === 'نعم' ? 'check' : 'close'} />}
+                {memory && !shown ? <span className="mystery">?</span> : <TileView tile={a} />}
                 {(match || order) && (picked >= 0 || right >= 0) && (
                   <small>{(right >= 0 ? right : picked) + 1}</small>
                 )}
