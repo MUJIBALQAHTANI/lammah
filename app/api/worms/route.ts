@@ -1,15 +1,18 @@
 import {createHash} from "node:crypto"
 import {capacity,colors,seed,simulate,spawn,World,stock,dragons,owners,prizes} from '../../worms/engine'
 const respond=(data:any,status=200)=>({data,status})
-function snapshot(s:World,id:string,compact:boolean,blue=false){
+function snapshot(s:World,id:string,compact:boolean,blue=false,dawn=false){
  const self=s.worms.find(w=>w.id===id)
- const owner=self&&owners.get(self)
- const trail=owner?s.trails.get(owner):undefined
  const loot=self?prizes(s,self):[]
- const worms=s.worms.filter(o=>!o.dead||o.id===id)
- if(!compact)return respond({id,trail,loot:loot.length?loot:undefined,at:s.at,food:s.food,worms})
+ // Older renderers only have ten color sprites.
+ const worms=s.worms.filter(o=>!o.dead||o.id===id).map(w=>!dawn&&w.color>=10?{...w,color:[4,6,0,2,1,3][w.color-10]}:w)
+ const shared={id,at:s.at,royal:s.royal,crowns:self?.crowns}
+ const rewards=dawn&&compact
+ ? {drops:loot.length?loot.flatMap(g=>[g.point[0]*4096+g.point[1],g.value]):undefined}
+ : {loot:loot.length?loot:undefined}
+ if(!compact)return respond({...shared,...rewards,food:s.food,worms})
  // Keep the head and tail exact. Sample the body at 24-unit intervals for display only.
- return respond({id,trail,loot:loot.length?loot:undefined,at:s.at,age:Math.max(0,Date.now()-s.at),food:s.food.map(([x,y,n])=>(x*4096+y)*8+(n===7&&!blue?6:n)),worms:worms.map(w=>{
+ return respond({...shared,...rewards,age:Math.max(0,Date.now()-s.at),food:s.food.map(([x,y,n])=>(x*4096+y)*8+(n===7&&!blue?6:n)),worms:worms.map(w=>{
  const path:number[]=[]
  for(let j=0;j<w.path.length;j+=3)path.push(Math.round(w.path[j][0])*4096+Math.round(w.path[j][1]))
  const end=w.path[w.path.length-1]
@@ -27,7 +30,6 @@ export function dispatch(b:any){
  const move=b.op==='move',seq=Number.isSafeInteger(b.seq)?b.seq:0
  if(!move||s.at+40<=now){
  simulate(s,now)
- if(!move)for(const [key,t] of s.trails)if(now-t.at>86400000)s.trails.delete(key)
  for(const k of orders.keys())if(!s.worms.some(w=>w.id===k))orders.delete(k)
  }
  let w=s.worms.find(o=>o.id===id)
@@ -53,7 +55,7 @@ export function dispatch(b:any){
  w.boost=b.boost===true&&w.score>0
  }
  stock(s)
- return snapshot(s,id,b.compact,b.blue)
+ return snapshot(s,id,b.compact,b.blue,b.dawn===true)
 }
 export async function POST(req:Request){
  if(!req.headers.get('content-type')?.startsWith('application/json')||Number(req.headers.get('content-length'))>1200)return new Response(null,{status:400})

@@ -23,3 +23,25 @@ test('20 human slots plus one dragon, capacity rejection and immediate reuse',t=
  assert.equal(dispatch({...tickets[0],op:'leave'}).status,200)
  assert.equal(dispatch(tickets[20]).status,200)
 })
+
+test('new skins and crown work with older compact clients, no private state is sent',t=>{
+ const dir=mkdtempSync(join(tmpdir(),'lammah-crown-'))
+ t.after(()=>rmSync(dir,{recursive:true,force:true}))
+ const outfile=join(dir,'arena.cjs')
+ buildSync({entryPoints:['app/api/worms/route.ts'],bundle:true,outfile,platform:'node'})
+ const {dispatch}=createRequire(import.meta.url)(outfile)
+ const a={op:'join',token:crypto.randomUUID(),recovery:crypto.randomUUID(),name:'A',pic:0,color:15,dawn:true,map:2,compact:true}
+ const b={...a,name:'B',token:crypto.randomUUID(),recovery:crypto.randomUUID(),dawn:false,color:4}
+ const fresh=dispatch({...a,score:3000,crowns:4}).data
+ const old=dispatch(b).data
+ assert.deepEqual(fresh.royal,old.royal)
+ assert.equal(fresh.crowns,0)
+ assert.equal(fresh.worms.find(w=>w.id===fresh.id).color,15)
+ assert.equal(fresh.worms.find(w=>w.id===fresh.id).score,0)
+ assert(old.worms.every(w=>w.color<10))
+ for(const frame of [fresh,old]){
+ assert(!('trail' in frame||'claims' in frame))
+ assert(!JSON.stringify(frame).includes(a.recovery))
+ }
+ assert.equal(dispatch({...a,token:crypto.randomUUID(),name:'C',color:16}).status,400)
+})

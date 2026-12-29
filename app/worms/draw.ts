@@ -1,8 +1,12 @@
-import {colors,skinColors,type Trail,bound,radius,size,advance,type Worm,type Point,type World} from './engine'
-export type Frame=Omit<World,"trails">&{trail?:Trail,loot?:{point:Point,value:number}[],id:string,age?:number}
+import {colors,skinColors,royalValue,bound,radius,size,advance,type Worm,type Point,type World} from './engine'
+export type Frame=Omit<World,"claims">&{crowns:number,drops?:number[],loot?:{point:Point,value:number}[],id:string,age?:number}
 export type Input={angle:number|null,boost:boolean,stick:number[]}
 export function unpack(s:Frame){
  const point=(v:number):Point=>[v>>12,v&4095]
+ if(s.drops){
+ s.loot=[]
+ for(let i=0;i<s.drops.length;i+=2)s.loot.push({point:point(s.drops[i]),value:s.drops[i+1]})
+ }
  if(typeof s.food[0]==='number')s.food=(s.food as unknown as number[]).map(v=>[v>>15,(v>>3)&4095,v&7])
  for(const w of s.worms){
  if(typeof w.path[0]!=='number')continue
@@ -19,9 +23,9 @@ export function unpack(s:Frame){
 }
 function bitmap(path:string){const i=new Image();i.src=path;return i}
 export function renderer(canvas:HTMLCanvasElement,input:Input){
- const c=canvas.getContext('2d')!,dragonArt=bitmap('/lammah/dragons.jpg'),forest=bitmap('/lammah/woods.jpg'),faces=bitmap('/lammah/arab.jpg'),scales=bitmap('/lammah/scales.jpg')
- let confirmedScore=0
- let world:Frame|undefined,raf=0,last=0,since=0,focus:Point=[0,0],bonus=0,pop=0
+ const c=canvas.getContext('2d')!,dragonArt=bitmap('/lammah/dragons.jpg'),forest=bitmap('/lammah/woods.jpg'),faces=bitmap('/lammah/arab.jpg')
+ let confirmedScore=0,royalPop=-Infinity
+ let world:Frame|undefined,raf=0,last=0,since=0,focus:Point=[0,0],bonus=0,pop=-Infinity
  const bursts:{x:number,y:number,t:number,color:string}[]=[]
  const drops=['🍓','🍇','🍋','🥝','🍉','🍒','⭐','💎']
  // Keep rendering independent of packet cadence. Only the server awards points and kills.
@@ -47,7 +51,9 @@ export function renderer(canvas:HTMLCanvasElement,input:Input){
  g.strokeStyle=col;g.lineWidth=2;g.stroke()
  return el})
  const armor=new Map<number,HTMLCanvasElement>()
- scales.onload=()=>skinColors.forEach((color,i)=>{
+ for(const [sheet,url] of ['/lammah/scales.jpg','/lammah/scales-dawn.webp'].entries()){
+ const scales=bitmap(url)
+ scales.onload=()=>skinColors.slice(sheet*6,sheet*6+6).forEach((color,i)=>{
  const icon=document.createElement('canvas')
  icon.width=icon.height=96
  const g=icon.getContext('2d')!
@@ -56,8 +62,23 @@ export function renderer(canvas:HTMLCanvasElement,input:Input){
  g.drawImage(scales,i%3*u,Math.floor(i/3)*v,u,v,0,0,96,96)
  armor.set(color,icon)
  })
+ }
  const circle=(x:number,y:number,r:number,fill:string)=>{c.beginPath();c.arc(x,y,r,0,7);c.fillStyle=fill;c.fill()}
  const ring=(x:number,y:number,r:number,col:string,l=2)=>{c.beginPath();c.arc(x,y,r,0,7);c.strokeStyle=col;c.lineWidth=l;c.stroke()}
+ // Draw the same silhouette in world space, on the compass and on the radar.
+ function crown(x:number,y:number,k:number){
+ c.save();c.translate(x,y);c.scale(k,k)
+ const gold=c.createLinearGradient(0,-21,0,20)
+ gold.addColorStop(0,'#fffcec');gold.addColorStop(.47,'#ffdf49');gold.addColorStop(1,'#ff7200')
+ c.beginPath();c.moveTo(-26,-14);c.lineTo(-12,-3);c.lineTo(0,-22);c.lineTo(12,-3);c.lineTo(26,-14)
+ c.lineTo(20,15);c.lineTo(-20,15);c.closePath()
+ c.lineJoin='round';c.strokeStyle='#643008';c.lineWidth=5;c.stroke();c.fillStyle=gold;c.fill()
+ c.strokeStyle='#fff5b2';c.lineWidth=2;c.stroke()
+ c.fillStyle='#ffbe25';c.fillRect(-20,17,40,4)
+ for(const [u,v] of [[-26,-14],[26,-14],[0,-22]])circle(u,v,3,'#fff7bb')
+ c.rotate(Math.PI/4);c.fillStyle='#f72262';c.fillRect(-6,-6,12,12);c.strokeRect(-6,-6,12,12)
+ c.restore()
+ }
  function animate(t:number){
  raf=requestAnimationFrame(animate)
  if(!world)return
@@ -137,26 +158,36 @@ export function renderer(canvas:HTMLCanvasElement,input:Input){
  if(world.loot&&!self.dead){
  c.save();c.textAlign='center';c.textBaseline='middle';c.font='bold 14px Arial'
  for(const {point,value} of world.loot){
- const [x,y]=project(point),r=15+2*Math.sin(t*.007)
+ const [x,y]=project(point),r=17+2*Math.sin(t*.007)
+ if(Math.abs(x)>rx+26||Math.abs(y)>ry+26)continue
  circle(x,y,r+7,'#c646ff55')
  c.save();c.translate(x,y);c.rotate(Math.PI/4)
  c.fillStyle='#8825d6';c.strokeStyle='#ffd6ff';c.lineWidth=2
- c.fillRect(-11,-11,22,22);c.strokeRect(-11,-11,22,22)
- c.restore();c.fillStyle='white';c.fillText(String(value),x,y)
+ c.fillRect(-14,-14,28,28);c.strokeRect(-14,-14,28,28)
+ c.restore();c.fillStyle='white';c.fillText(String(value),x,y,30)
  }
  c.restore()
  }
- if(world.trail&&!self.dead){
- const trail=world.trail
+ if(world.royal){
+ const [x,y]=project(world.royal),pulse=Math.sin(t*.005)
+ if(Math.abs(x)<=rx+20&&Math.abs(y)<=ry+20){
  c.save()
- for(const [i,p] of trail.points.entries()){
- const [x,y]=project(p)
- if(Math.abs(x)>rx+35||Math.abs(y)>ry+35)continue
- const r=12+2*Math.sin(t*.005+i)
- circle(x,y,r+6,'#ffbf2844');circle(x,y,r,'#ffb514');ring(x,y,r,'#fff49e')
- c.fillStyle='white';c.font='bold 18px Arial';c.fillText('✦',x,y)
+ const aura=c.createRadialGradient(x,y,6,x,y,74)
+ aura.addColorStop(0,'#fff098');aura.addColorStop(.47,'#ff8500aa');aura.addColorStop(1,'#ffb20000')
+ c.fillStyle=aura;c.fillRect(x-74,y-74,148,148)
+ ring(x,y,41+3*pulse,'#ffdc69',2.5)
+ for(let j=0;j<7;j++)circle(x+50*Math.cos(j*6.28/7+t*.001),y+50*Math.sin(j*6.28/7+t*.001),2+pulse,'#fffac8')
+ crown(x,y+3*pulse,1.16)
+ c.font='900 23px Arial';c.lineWidth=5;c.strokeStyle='#481a29';c.fillStyle='#fff397'
+ c.strokeText('+'+royalValue,x,y+49);c.fillText('+'+royalValue,x,y+49);c.restore()
+ }else{
+ // Compass sits close to the dragon so HUD controls cannot cover it.
+ const a=Math.atan2(y,x),dist=Math.min(Math.min(rx,ry)*.64,Math.max(116/zoom,radius(self)+96))
+ c.save();c.rotate(a);c.translate(dist,0)
+ circle(0,0,15/zoom,'#28153eda');ring(0,0,15/zoom,'#ffcf53',1.5/zoom)
+ c.scale(1/zoom,1/zoom);c.beginPath();c.moveTo(18,-6);c.lineTo(26+pulse*2,0);c.lineTo(18,6)
+ c.fillStyle='#ffe475';c.fill();c.rotate(-a);crown(0,0,.38);c.restore()
  }
- c.restore()
  }
  const alive=world.worms.filter(w=>!w.dead).sort((a,b)=>b.score-a.score)
  const leader=alive[0]
@@ -173,8 +204,9 @@ export function renderer(canvas:HTMLCanvasElement,input:Input){
  c.restore();c.shadowBlur=0
  }
  const suit=w.bot?undefined:armor.get(w.color)
- for(let j=path.length-1;j>=1;j-=suit&&j>5?(r>19?4:2):r>17?2:1){
- const [x,y]=project(path[j]);if(Math.abs(x)>rx+35||Math.abs(y)>ry+35)continue
+ const stride=Math.max(2,Math.floor(r*.19))
+ for(let j=path.length-1;j>=1;j-=Math.min(stride,Math.max(1,j-1))){
+ const [x,y]=project(path[j]);if(Math.abs(x)>rx+r+8||Math.abs(y)>ry+r+8)continue
  const rad=r*(.72+.36*Math.min(1,(path.length-j)/6))
  c.drawImage(suit??dots[w.color],x-rad,y-rad,rad*2,rad*2)
  }
@@ -195,8 +227,8 @@ export function renderer(canvas:HTMLCanvasElement,input:Input){
  }else{
  const u=faces.width/4
  c.drawImage(faces,w.pic%4*u,Math.floor(w.pic/4)*u,u,u,-r-1,-r-1,2*r+2,2*r+2)}c.restore()}
- c.font='bold 16px Arial'
- const name=(w===leader&&w.score?'👑 ':'')+w.name
+ c.font='bold '+Math.max(17,12/zoom)+'px Arial'
+ const name=(w===leader&&w.score?'👑 ':'')+w.name+' · '+w.score
  c.lineWidth=5;c.strokeStyle='#0b0926';c.strokeText(name,0,-r-19);c.fillStyle=w===self?'white':col;c.fillText(name,0,-r-19);c.restore()
  }
  for(const w of alive)if(w!==self)draw(w)
@@ -209,11 +241,16 @@ export function renderer(canvas:HTMLCanvasElement,input:Input){
  for(let k=0;k<28;k++)circle(x+Math.cos(k*2.4)*f*(60+k*3),y+Math.sin(k*2.4)*f*(60+k*3),5*(1-f),k%2?b.color:'#ffde65')
  c.globalAlpha=1
  }
- if(t-pop<620){
+ if(t-royalPop<1400){
+ const f=(t-royalPop)/1400,y=-radius(self)-54-f*70
+ c.save();c.globalAlpha=Math.min(1,3*(1-f))
+ c.font='900 35px Arial';c.lineWidth=6;c.strokeStyle='#501a25';c.fillStyle='#ffec72'
+ c.strokeText('+'+royalValue,0,y);c.fillText('+'+royalValue,0,y);crown(-69,y,.67);c.restore()
+ }else if(t-pop<620){
  const f=(t-pop)/620
  c.globalAlpha=1-f
  for(let j=0;j<14;j++)circle(Math.cos(j*2.4)*80*f,Math.sin(j*2.4)*80*f,4,colors[j%10])
- c.font='bold 24px Arial';c.fillStyle='#ffdc69';c.fillText('+'+bonus,0,-48-f*55);c.globalAlpha=1
+ c.font='bold 24px Arial';c.fillStyle='#ffdc69';c.fillText('+'+bonus,0,-radius(self)-48-f*55);c.globalAlpha=1
  }
  c.restore()
  if(!radarY||W!==layoutW||H!==layoutH){
@@ -256,14 +293,10 @@ export function renderer(canvas:HTMLCanvasElement,input:Input){
  if(!self.dead)for(const {point:[x,y]} of world.loot||[]){
  circle(mapX(x),mapY(y),4,'#da61ff');ring(mapX(x),mapY(y),4,'#fff',1)
  }
- if(world.trail&&!self.dead){
- const [x,y]=world.trail.points[0]
- const u=mapX(x),v=mapY(y)
- for(const p of world.trail.points){
- const [a,b]=p;circle(mapX(a),mapY(b),1.8,'#ffbf37')
- }
- ring(u,v,8+Math.sin(t*.006)*2,'#ffe665',2)
- c.save();c.fillStyle='#fff584';c.font='bold 16px Arial';c.textAlign='center';c.textBaseline='middle';c.fillText('✦',u,v);c.restore()
+ if(world.royal){
+ const u=mapX(world.royal[0]),v=mapY(world.royal[1])
+ circle(u,v,7,'#6b3308');ring(u,v,8+1.5*Math.sin(t*.005),'#ffdf54',1.6)
+ crown(u,v,.24)
  }
  c.save();c.translate(mapX(focus[0]),mapY(focus[1]));c.rotate(self.angle);c.beginPath();c.moveTo(8,0);c.lineTo(-5,-5);c.lineTo(-3,0);c.lineTo(-5,5);c.closePath();c.strokeStyle='#080626';c.lineWidth=3;c.stroke();c.fillStyle='white';c.fill();c.restore()
  if(input.stick.length){const [x,y,u,v]=input.stick;circle(x,y,48,'#ffffff22');ring(x,y,48,'#ffffff99');circle(u,v,19,'#ffffffc9')}
@@ -273,6 +306,10 @@ export function renderer(canvas:HTMLCanvasElement,input:Input){
  const now=performance.now(),prev=world?.worms.find(w=>w.id===s.id),me=s.worms.find(w=>w.id===s.id)
  for(const w of world?.worms||[])if(!w.dead&&!s.worms.some(v=>v.id===w.id&&!v.dead))bursts.push({x:w.path[0][0],y:w.path[0][1],t:now,color:colors[w.color]})
  if(prev&&me&&me.score>confirmedScore){bonus=me.score-confirmedScore;pop=now}
+ if(world&&me&&s.crowns>world.crowns){
+ royalPop=now
+ bursts.push({x:me.path[0][0],y:me.path[0][1],t:now,color:'#ffdf54'})
+ }
  confirmedScore=me?.score??0
  corrections.clear()
  for(const w of s.worms){
@@ -294,11 +331,15 @@ export function renderer(canvas:HTMLCanvasElement,input:Input){
  }
  if(!old||old.dead)continue
  const dx=w.path[0][0]-old.path[0][0],dy=w.path[0][1]-old.path[0][1]
- if(now-since>6000){velocity.fill(0);continue}
+ if(now-since>6000||Math.hypot(dx,dy)>Math.max(280,rtt*.4+120)){if(w===me)velocity.fill(0);continue}
  corrections.set(w.id,[dx,dy])
  if(w===me){
  // Preserve the continuous local trail; grow it naturally from confirmed score.
+ // Keep the predicted head but use the server length after lost packets.
+ const length=w.path.length
  w.path=old.path
+ if(w.path.length>length)w.path.length=length
+ while(w.path.length<length)w.path.push([...w.path[w.path.length-1]])
  w.angle=old.angle
  w.aim=input.angle??w.aim
  continue

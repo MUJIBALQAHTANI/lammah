@@ -5,8 +5,8 @@ function Portrait({n}:{n:number}){return <span className="portrait" role="img" a
 import {capacity,colors,dragons,skinColors,tier,type Worm} from './engine'
 import {renderer,unpack,type Frame,type Input} from './draw'
 import './worms.css'
-const labels=['العنقاء','الجليد','البرق','المخلب','الكرز','الهلال']
-const pattern=(i:number)=>({backgroundImage:"url('/lammah/scales.jpg')",backgroundSize:'300% 200%',backgroundPosition:(i%3)*50+'% '+Math.floor(i/3)*100+'%'})
+const labels=['العنقاء','الجليد','البرق','المخلب','الكرز','الهلال','الصقر','الحمم','اللؤلؤ','الشمس','الفراشة','المجرّة']
+const pattern=(i:number)=>({backgroundImage:i<6?"url('/lammah/scales.jpg')":"url('/lammah/scales-dawn.webp')",backgroundSize:'300% 200%',backgroundPosition:(i%3)*50+'% '+Math.floor(i%6/3)*100+'%'})
 function Badge({i}:{i:number}){
  return <i className="dragonBadge" style={{backgroundPosition:i*50+'% center'}}/>
 }
@@ -35,7 +35,7 @@ export default function Worms(){
  }).catch(()=>{})
  }
  const [loot,setLoot]=useState(0)
- const [balance,setBalance]=useState(0)
+ const crowns=useRef(0)
  const [ping,setPing]=useState(0),[call,show]=useState<{player:Worm,pos:number}>()
  const voice=useRef<AudioBufferSourceNode|null>(null),timeout=useRef(0),speaking=useRef(false)
  function stopVoice(){
@@ -83,7 +83,7 @@ export default function Worms(){
  pick(Math.max(0,Math.min(15,parseInt(localStorage.lammaAvatar??'4')||0)))
  const saved=Number(localStorage.dragonSuit)
  tint(skinColors.includes(saved)?saved:6)
- sessionStorage.dragonKey??=crypto.randomUUID()
+ localStorage.dragonKey??=sessionStorage.dragonKey||crypto.randomUUID()
  record(Number(localStorage.wormBest)||0);silent.current=localStorage.wormSound==='off';mute(silent.current)
  window.addEventListener('pagehide',leave)
  function release(){control.current.boost=false;control.current.stick=[];pointer.current=-1}
@@ -128,7 +128,7 @@ export default function Worms(){
  pending++
  if(started)schedule()
  try{
- const response=await request(API+'/api/worms',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({op:started?'move':'join',token:ticket,map:2,compact:true,blue:true,reuseFood:true,fast:true,patchFood:true,seq:order,...(joining?{name,pic,color,recovery:sessionStorage.dragonKey}:{}),angle:input.angle,boost:input.boost}),signal:AbortSignal.timeout(joining?8000:4900)})
+ const response=await request(API+'/api/worms',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({op:started?'move':'join',token:ticket,map:2,dawn:true,compact:true,blue:true,reuseFood:true,fast:true,patchFood:true,seq:order,...(joining?{name,pic,color,recovery:localStorage.dragonKey}:{}),angle:input.angle,boost:input.boost}),signal:AbortSignal.timeout(joining?8000:4900)})
  const s=await response.json() as Frame&{error?:string}
  if(session.current!==id){
  if(joining&&response.ok)leaveBeacon(API+'/api/worms',new Blob([JSON.stringify({token:ticket,op:'leave'})],{type:'application/json'}))
@@ -159,9 +159,10 @@ export default function Worms(){
  if(elapsed>1600&&lastPacket-lastFrame<120&&!s.worms.some(v=>v.id===s.id&&v.dead))return
  lastFrame=lastPacket
  stamp=s.at
- setLoot(s.loot?.reduce((sum,g)=>sum+g.value,0)||0)
- setBalance(s.trail?.score||0)
  unpack(s)
+ setLoot(s.loot?.reduce((sum,g)=>sum+g.value,0)||0)
+ if(started&&s.crowns>crowns.current)sound('pick')
+ crowns.current=s.crowns
  const w=s.worms.find(a=>a.id===s.id)
  if(!w)throw Error()
  if(!started){
@@ -219,11 +220,11 @@ export default function Worms(){
  <div className="previewW" style={{color:colors[color]}}>{Array.from({length:7},(_,i)=><i key={i} style={{...pattern(skinColors.indexOf(color)),animationDelay:i*-.16+'s'}}/>)}<Portrait n={pic}/></div>
  <div className="wName"><button onClick={()=>dialog.current?.showModal()}><Portrait n={pic}/> اختر صورتك</button><input disabled={mode!=='setup'} aria-label="اسم اللاعب" placeholder="اسمك في الساحة" maxLength={16} value={name} onChange={e=>setName(e.target.value)}/></div>
  <dialog className="picker" ref={dialog}><h2>اختر شخصيتك</h2><div>{portraits.map((n,i)=><button key={i} aria-label={n} aria-pressed={i===pic} onClick={()=>{pick(i);dialog.current?.close()}}><Portrait n={i}/></button>)}</div><button onClick={()=>dialog.current?.close()}>إغلاق</button></dialog>
- <div className="skinTitle">اختر درع التنين</div>
+ <div className="skinTitle">اختر درع التنين <b>٦ دروع جديدة</b></div>
  <div className="palette">{skinColors.map((col,i)=><button key={col} aria-label={labels[i]} aria-pressed={col===color} onClick={()=>tint(col)}><span style={pattern(i)}/>{labels[i]}</button>)}</div>
  <button className="wGo" disabled={!name.trim()||mode!=='setup'} onClick={play}>{mode==='loading'?'نجهّز اللعبة…':mode==='joining'?'ندخل الساحة…':'العب الآن'}</button>
- <p>أقصيت تنين؟ اجمع الجواهر البنفسجية خلال ٢٠ ثانية قبل ما يسترجع أثره. لك حتى نصف نقاطه بحد أقصى ٢٥٠. إذا انهزمت ارجع من نفس التبويب للمس النجمة الذهبية واسترجاع المتبقي.</p>
- <p>وجّه بالماوس أو اسحب بإصبعك. اجمع الأكل ثم اضغط مطوّلًا على ⚡ للتسريع. كل نصف ثانية تستهلك نقطة وتقصّر ذيلك.</p>
+ <div className="dragonRules"><b>♛ التاج الذهبي · ١٠٠ نقطة</b>تاج واحد لكل الساحة. أول من يلمسه يكسبه وينتقل التاج لمكان بعيد.<b>◆ غنائم التنانين · ٢٠ ثانية</b>نقاط المهزوم تتوزّع على مساره. اجمع الجواهر البنفسجية قبل منافسيك. كل حياة تبدأ من الصفر، والغنائم للي كانوا أحياء وقت الإقصاء.</div>
+ <p>وجّه بالماوس أو اسحب بإصبعك. اجمع الأكل ثم اضغط مطوّلًا على ⚡ للتسريع. كل نصف ثانية تستهلك نقطة، ومع التسريع يقصر ذيلك.</p>
  <p>⚠️ الاصطدام بالحواجز المضيئة ينهي لعبك حتى أثناء حماية البداية. 💎 ثلاث وجبات زرقاء تتجدّد على الخريطة، كل وجبة بـ١٥ نقطة والنجمة بـ٥ نقاط. تجنّب الاصطدام برأسك بجسم منافس. رأس برأس يخسر الاثنان.</p>
  <small>أفضل نتيجة على جهازك {best}  •  ٢٠ لاعبًا + لهيب</small>
  </div></div>}
@@ -232,8 +233,8 @@ export default function Worms(){
  {call&&<div className="rankCall" role="status"><Portrait n={call.player.pic}/><span>🎙️ {call.player.name}<br/>{call.pos===1?'👑 في الصدارة':'↑ تقدّم للمركز '+call.pos}</span></div>}
  <div className="wRank">{rank.slice(0,3).map((w,i)=><div key={w.id} style={{color:colors[w.color]}}>{w.bot?<Badge i={w.pic}/>:<Portrait n={w.pic}/>}<bdi>{i===0?'👑 ':''}{w.name}</bdi> <strong>{w.score}</strong></div>)}</div>
  <div className={'dragonWatch level'+danger}>{dragons.map((n,i)=><span key={n} className={rank.some(o=>o.bot&&o.pic===i)?'':'out'}><Badge i={i}/></span>)}<b>{['لهيب','⚡ مطاردة','🔥 مطاردة شرسة'][danger]}</b></div>
- {(balance>0||loot>0)&&<div className="trailLabel">{loot>0&&<div style={{color:'#f1aaff'}}>◆ غنيمة متاحة · {loot}</div>}{balance>0&&<div>✦ أثرك الذهبي · {balance}</div>}</div>}
- {hero.shield>0&&<b className="safe">🛡️ حماية من المنافسين</b>}
+ {loot>0&&<div className="trailLabel">◆ غنائم الساحة · {loot}</div>}
+ {hero.shield>0&&<b className="safe">🛡️ بعد الحماية تقدر تجمع التاج والغنائم</b>}
  <div className="wBtns">{audioButton}<button onClick={leave}>خروج</button></div>
  <button aria-label={hero.score?'تسريع، رصيدك '+hero.score+' نقطة':'التسريع متوقف، اجمع الأكل'} aria-disabled={!hero.score} className={'turbo'+(hero.boost?' rushing':'')}
  style={{background:hero.score?'conic-gradient(#ffdf65 '+hero.energy+'%,#432854 0)':'#595676'}}
@@ -243,6 +244,6 @@ export default function Worms(){
  }} onLostPointerCapture={()=>control.current.boost=false} onPointerUp={()=>control.current.boost=false} onPointerCancel={()=>control.current.boost=false}>
  <span>⚡<small>{hero.score?'تسريع':'اجمع الأكل'}</small></span></button>
  </div>}
- {lost&&hero&&<div className="lost"><div><Portrait n={hero.pic}/><h1>محاولة حلوة يا {hero.name}!</h1><p>اصطدمت بـ {hero.dead}</p><h2>⭐ {hero.score} نقطة　🎯 {hero.kills} إقصاء</h2><p>أفضل نتيجة لك {best}</p>{balance>0&&<p style={{color:"#ffdc77"}}>✦ ارجع لأثرك الذهبي بسرعة لاستعادة المتبقي من {balance} نقطة</p>}<button className="wGo" onClick={play}>العب مجددًا</button><button onClick={leave}>تغيير الشخصية واللون</button></div></div>}
+ {lost&&hero&&<div className="lost"><div><Portrait n={hero.pic}/><h1>محاولة حلوة يا {hero.name}!</h1><p>اصطدمت بـ {hero.dead}</p><h2>⭐ {hero.score} نقطة　🎯 {hero.kills} إقصاء</h2><p>أفضل نتيجة لك {best}</p><p className="restartRule">{hero.score>0?'نقاطك السابقة ما ترجع لك. ':''}تبدأ المحاولة الجديدة من الصفر.</p><button className="wGo" onClick={play}>العب مجددًا</button><button onClick={leave}>تغيير الشخصية واللون</button></div></div>}
  {notice&&<aside>{notice}</aside>}</div>
 }

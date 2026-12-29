@@ -24,7 +24,7 @@
 .dragonStrip .dragonBadge{width:clamp(32px,10vw,62px);height:clamp(32px,10vw,62px)}
 .wRank>div{gap:5px;line-height:1.3;font-size:13px;margin:3px 0}
 .wRank bdi{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:20vw}
-.wRank strong{margin-right:auto}
+.wRank strong{margin-right:auto;font-size:18px}
 .wRank .dragonBadge,.wRank .portrait{width:23px;height:23px;border-radius:50%;flex:none}
 .dragonWatch{position:absolute;left:max(14px,env(safe-area-inset-left));bottom:max(22px,env(safe-area-inset-bottom));flex-wrap:wrap;justify-content:center;width:100px;padding:5px;background:#080c27cf;border-radius:16px;color:#c0faff}
 .dragonWatch span{display:flex;margin:0 -2px}
@@ -45,7 +45,6 @@
 .wormPage .dragonWatch{flex-direction:column;width:82px}
 .trailLabel{position:absolute;bottom:calc(124px + min(24vw,108px,18vh));right:12px;color:#ffe686;background:#271330eb;border:1px solid #ffcb43;border-radius:14px;padding:5px 9px;font-size:12px}
 @media(max-width:520px){.wormPage .palette{gap:5px}.wormPage .palette button{font-size:11px}.wormPage .wBox{padding-inline:12px}}
-@media(max-width:345px){.wormPage .palette{grid-template-columns:repeat(3,1fr);max-width:210px}}
 .wormPage{--boost-size:clamp(104px,15vmin,124px)}
 .wormPage .turbo{width:var(--boost-size);height:var(--boost-size);padding:6px;right:max(14px,env(safe-area-inset-right));touch-action:none;user-select:none;-webkit-touch-callout:none;box-shadow:0 0 24px #ffc34766,0 5px 0 #50306b;transition:box-shadow .2s}
 .wormPage .turbo:hover{transform:none}
@@ -65,3 +64,12 @@
 @media(min-height:441px){.rankCall{top:calc(var(--radar-bottom) + 84px)}}
 @media(max-height:440px){.rankCall{top:14px;right:calc(max(14px,env(safe-area-inset-right)) + min(108px,24vw,18dvh) + 14px)}}
 @media(max-width:620px) and (orientation:portrait){.safe{top:35%;font-size:13px;padding:6px 10px}}
+
+.skinTitle b{font-size:12px;color:#ffde78;border-radius:12px;background:#ffc4431c;padding:3px 8px;margin-inline-start:6px}
+.dragonRules{margin:22px auto 4px;padding:0 14px 12px;background:#09092470;border-radius:18px;color:#efebff;line-height:1.55;font-size:15px}
+.dragonRules b{display:block;padding:12px 0 3px;font-size:17px;color:#ffda70}
+.dragonRules b+b{color:#ecabff}
+.wormPage .trailLabel{color:#f8cfff;background:#32124beb;border-color:#e37bff;pointer-events:none}
+.lost .restartRule{color:#ffda75}
+@media(max-width:365px){.wormPage .palette{grid-template-columns:repeat(4,minmax(0,1fr));max-width:238px}.wormPage .safe{font-size:12px}}
+@media(max-height:440px){.wormPage .safe{font-size:12px;top:auto;bottom:12px;pointer-events:none}}
