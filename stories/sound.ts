@@ -1,5 +1,4 @@
-import { verdict } from './core.ts'
-import { lookupName, reading, getReading, validSpelling } from '../genius/names'
+import { lookupName, getReading } from '../genius/names'
 export const asset = '/lammah/stories/'
 export const soundPrefs = JSON.parse(
   localStorage.storiesMixer || '{"voice":true,"music":true,"fx":true,"light":false}',
@@ -17,7 +16,7 @@ const media = new Map<string, Promise<AudioBuffer | undefined>>()
 export const errors = new Set<string>()
 function load(name: string) {
   if (!ctx) return
-  const url = name.startsWith('/') ? name : asset + name + '.mp3'
+  const url = asset + name + '.mp3'
   if (!media.has(url))
     media.set(
       url,
@@ -28,6 +27,7 @@ function load(name: string) {
         })
         .then((b) => ctx!.decodeAudioData(b))
         .catch(() => {
+          media.delete(url)
           errors.add(url)
           return undefined
         }),
@@ -41,10 +41,10 @@ export function unlock() {
     bed = ctx.createGain()
     bed.connect(ctx.destination)
     bed.gain.value = 0.12
-    for (const f of ['f0', 'v0', 'f3', 'f6', 'm0']) void load(f)
+    for (const f of ['f0', 'b0', 'f3', 'f6', 'm0']) void load(f)
   }
   void ctx.resume()
-  window.speechSynthesis?.getVoices()
+
 }
 function duck(v: boolean) {
   if (ctx) bed.gain.setTargetAtTime(v ? 0.018 : 0.135, ctx.currentTime, 0.07)
@@ -53,7 +53,7 @@ function stop() {
   serial++
   talk?.stop()
   talk = undefined
-  window.speechSynthesis?.cancel()
+
   duck(false)
 }
 export function config(key: string) {
@@ -91,35 +91,12 @@ export async function fx(n: number, privateButton = false) {
   src.connect(g).connect(ctx.destination)
   src.start()
 }
-export function localVoice(text: string, force = false, done?: () => void) {
-  if (!soundPrefs.voice || (!force && !publicAudio)) return
-  stop()
-  const synth = window.speechSynthesis,
-    voice = synth?.getVoices().find((v) => v.localService && v.lang.startsWith('ar'))
-  if (!voice) {
-    errors.add('local-ar')
-    done?.()
-    return
-  }
-  const key = serial,
-    u = new SpeechSynthesisUtterance(text)
-  u.voice = voice
-  u.lang = voice.lang
-  u.rate = 1.02
-  duck(true)
-  u.onend = u.onerror = () => {
-    if (serial === key) {
-      duck(false)
-      done?.()
-    }
-  }
-  synth.speak(u)
-}
-export async function line(name: number | string, force = false, done?: () => void) {
+export async function line(name: number, force = false, done?: () => void) {
+  if(!recorded.has(name))return
   if (!ctx || !soundPrefs.voice || (!force && !publicAudio)) return
   stop()
   const k = serial,
-    b = await load(typeof name === 'number' ? 'v' + name : name)
+    b = await load('b' + name)
   if (k !== serial) return
   if (!b) {
     done?.()
@@ -138,13 +115,38 @@ export async function line(name: number | string, force = false, done?: () => vo
   }
   talk.start()
 }
-export function nameCall(n: string, hint = getReading(n), force = false) {
-  const entry = lookupName(n),
-    t = validSpelling(hint) ? hint : reading(n)
-  if (!hint && entry && (!entry.full || entry.key === 'sumou'))
-    void line('/lammah/g/ar/name-' + entry.key + '.mp3', force)
-  else if (!hint && entry?.full) void line('/lammah/g/ar/hey-' + entry.key + '.mp3', force)
-  else if (validSpelling(t)) localVoice(t, force)
+const salutations=['معجب','سمو','نايف','ريان','عبدالله','منصور','عبدالرحمن','خالد','فهد','تركي','نورة','سارة',...'ليان|سلمان|فارس|محمد|أحمد|علي|سعود|فيصل|سلطان|عمر|بدر|ماجد|يوسف|عبدالعزيز|حمد|إبراهيم|مشعل|راكان|نواف|زياد|سعد|عبيد|جود|ريم|لين|مها|هيا|الجوهرة|حصة|لجين|رهف|رغد|ريتال|ريماس|العنود|عبير|دانة|غلا|رانيا|لارا|مريم|فاطمة|جنى|ديم|لمى|ملك|أبو راشد|أبو ناصر'.split('|')]
+function normalized(n:string){return n.normalize('NFKC').replace(/[\p{M}ـ ]/gu,'').replace(/[أإآ]/g,'ا').replace(/ه$/,'ة')}
+export function callIndex(name:string,hint=getReading(name)){
+ const n=hint||name, entry=lookupName(n)
+ return salutations.findIndex(x=>normalized(x)===normalized(n)||(entry&&lookupName(x)?.key===entry.key))
+}
+export function nameCall(n:string,hint=getReading(n),force=false){
+ const index=callIndex(n,hint)
+ const nID=index<12?25+index:246+index
+ void line(index>=0&&recorded.has(nID)?nID:force?6:[6,314,315][Math.floor(Math.random()*3)],force)
+}
+const paired='time gate lead walk who spot side react shade lamp pair clock route back end exit fgate fmain fspot ride parking'.split(' ')
+const single='time elapsed ride gate mark object order seat photo move route pass night'.split(' ')
+const recorded=new Set<number>(Array.from({length:318},(_,i)=>i))
+export function questionClip(mode:number,id:string,file:number){
+ if(id==='scene'+file&&file>=1&&file<=30)return 70+file
+ if(id.startsWith('custom'))return 307
+ const food=['paid','price','method','drink','bill'].indexOf(id)
+ if(food>=0)return 101+food
+ if(id==='ftime')return 226
+ if(id==='fodd')return 227
+ const venue=['main','odd','detail','fdetail'].indexOf(id)
+ if(venue>=0&&file>=1&&file<=30)return 106+(file-1)*4+venue
+
+ const i=(mode===6?single:paired).indexOf(id)
+ const clip=i+(mode===6?58:37)
+ return i>=0?clip:-1
+}
+let warned=''
+export function warning(s:any){
+ const k=s.rid+'-'+s.step
+ if(warned!==k&&!talk&&recorded.has(16)){warned=k;void line(16)}
 }
 export function screenSound(enabled: boolean) {
   if (enabled !== publicAudio) {
@@ -181,69 +183,56 @@ export function direct(s: any) {
     lastDifference = -1
     music(2)
     fx(1)
-    line(3, false, () => localVoice(s.case.story))
-    void load('v4')
+    const intro=227+s.case.id
+    if(s.case.id>=1&&s.case.id<=30)void load('b'+intro)
+    line(s.cfg.mode===6?17:s.cfg.mode===7?316:3,false,()=>{
+      if(s.case.id>=1&&s.case.id<=30)void line(intro)
+    })
+    for(const i of [4,1,2,7,9]) void load('b'+i)
     void load('m4')
-    const k = serial
-    setTimeout(() => {
-      if (serial === k || track === 2) music(3)
-    }, 3500)
+    setTimeout(()=>{if(track===2)music(3)},3500)
   }
-  if (phase === 'ask') {
-    fx(s.q.kind === 'open' ? 5 : 6)
-    const say = () => localVoice((s.history.length===2?'يا '+reading(s.members.find((p:any)=>p.id===s.pair[0]).name)+'، ':'')+s.q.text)
-    if (!s.history.length && s.cfg.seconds >= 10) line(4, false, say)
-    else say()
-    for (const n of ['v1', 'v2', 'f7', 'f3', 'f8']) void load(n)
+  if(phase==='ask'){
+    fx(s.q.kind==='open'?5:6)
+    const clip=questionClip(s.cfg.mode,s.q.id,s.case.id)
+    const ask=()=>void line(clip)
+    if(clip>=0)void load('b'+clip)
+    if(!s.history.length&&s.cfg.mode!==6)line(4,false,ask)
+    else ask()
+    for(const n of ['f7','f3','f8'])void load(n)
   }
-  if (phase === 'reveal') {
-    const k = serial,
-      status = s.history.at(-1).status
+  if(phase==='reveal'){
+    const k=serial,h=s.history.at(-1),n=s.history.length
     fx(2)
-    setTimeout(() => {
-      if (k !== serial) return
-      fx(status === 'MATCH' ? 7 : 3)
-      if(s.cfg.mode===6){localVoice(status==='CONTRADICTION'?'لحظة، هنا فيه تعارض':status==='MATCH'?'التوقيت متسق':'نحتفظ بالجواب للمناقشة');return}
-      if (status === 'MATCH') {
-        if (lastMatch < 0 || s.history.length - lastMatch >= 4) {
-          lastMatch = s.history.length
-          line(2)
-        } else
-          localVoice(
-            ['قول واحد، نكمّل.', 'متفقين على هالتفصيلة.', 'تطابق، وباقي نشوف الأدلة.'][s.history.length % 3],
-          )
-      } else if (status === 'CONTRADICTION') {
-        if (lastDifference < 0 || s.history.length - lastDifference >= 4) {
-          lastDifference = s.history.length
-          line(1)
-        } else
-          localVoice(
-            ['عندنا روايتين، وش التفسير؟', 'الجوابين مختلفين. نرجع لهم بعد شوي.', 'نسجّلها في المحضر.'][
-              s.history.length % 3
-            ],
-          )
+    setTimeout(()=>{
+      if(k!==serial)return
+      if(h.status==='MATCH'){
+        fx(7)
+        if(lastMatch<0||n-lastMatch>=3){
+          if(s.cfg.mode===6){if(h.q.id==='elapsed')line(13)}
+          else line([2,15,310,311][(lastMatch<0?0:Math.floor(n/3))%4])
+          lastMatch=n
+        }
+      }else if(h.status==='CONTRADICTION'){
+        fx(3)
+        if(lastDifference<0||n-lastDifference>=2){
+          line(s.cfg.mode===6?12:lastDifference<0?1:[14,312,313][Math.floor(n/2)%3])
+          lastDifference=n
+        }
       }
-    }, 760)
+    },650)
   }
-  if (phase === 'defend') {
-    fx(4)
-    localVoice('الحين نسمع الدفاع. وش تفسيركم؟')
-  }
-  if (phase === 'vote') line(5)
-  if (phase === 'jury') {
+  if(phase==='defend'){fx(4);line(s.history.some((h:any)=>h.status==='CONTRADICTION')?7:309)}
+  if(phase==='vote')line(5)
+  if(phase==='jury'){
     fx(0)
-    const names = s.pair.map((id: string) => s.members.find((p: any) => p.id === id).name)
-    localVoice(s.cfg.mode===7?(s.decision===0?'كفو عليكم، غلبتوني':'راجعوا أقوالكم، باقي لكم شوي'):'حكم المجلس. ' + verdict(s.decision, names))
-    void load('m10')
+    if(s.cfg.mode!==7)line(s.decision<0?308:8)
     void load('m9')
   }
-  if (phase === 'end') {
-    music(9)
-    fx(11)
-    const names = s.pair.map((id: string) => s.members.find((p: any) => p.id === id).name)
-    localVoice(s.remark + ' والحقيقة. ' + verdict(s.final.truth, names) + '. ' + s.why[0])
-    setTimeout(() => {
-      if (track === 9) music(10)
-    }, 6500)
+  if(phase==='end'){
+    music(9);fx(11)
+    if(s.cfg.mode===7)line(!s.team?.enough?317:s.team?.won?10:11)
+    else line(s.serial%2?9:18,false,()=>line((s.cfg.mode===6?19:21)+s.final.truth))
+    setTimeout(()=>{if(track===9)music(10)},6500)
   }
 }

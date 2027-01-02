@@ -12,7 +12,8 @@ import {
   nameCall,
   music,
   screenSound,
-  localVoice,
+  warning,
+  callIndex,
 } from './sound'
 import { Whisper } from './voice'
 import { getReading, storeReading, validSpelling } from '../genius/names'
@@ -332,6 +333,7 @@ function App() {
     ws = useRef<WebSocket | null>(null),
     mic = useRef<Whisper | null>(null),
     last = useRef(''),
+    lastUpdate = useRef(0),
     leader = useRef(0),
     time = useRef(0),
     timeout = useRef(0),
@@ -364,6 +366,7 @@ function App() {
     if (!s) return
     const secs = Math.ceil(Math.max(0, (time.current - performance.now()) / 1000 / s.scale))
     T(secs)
+    if(s.scale===1 && secs===10 && ['plan','vote'].includes(s.phase))warning(s)
     if ((s.phase === 'plan' || s.phase === 'vote') && secs > 0 && secs <= 10) music(7)
     else if (s.phase === 'plan' && secs > 10 && secs <= 30) music(5)
     if (s.deadline && secs === 0 && mic.current) closeMic()
@@ -415,6 +418,7 @@ function App() {
       if (!s.phase) return
       const prev = current.current
       current.current = s
+      lastUpdate.current=performance.now()
       time.current = performance.now() + (s.deadline - s.now)
       tick()
       J(false)
@@ -531,6 +535,10 @@ function App() {
     const token = sessionStorage[sessionKey(code)]
     if (code && token) connect({ code, token })
     const id = setInterval(tick, 220)
+    const sync = setInterval(() => {
+      if (!document.hidden && current.current && ws.current?.readyState === 1 &&
+          performance.now()-lastUpdate.current >= 14000) send('sync')
+    }, 5000)
     const hide = () => {
       closeMic()
       if (document.visibilityState === 'visible' && ws.current?.readyState === 1) send('sync')
@@ -539,6 +547,7 @@ function App() {
     window.addEventListener('pagehide', closeMic)
     return () => {
       clearInterval(id)
+      clearInterval(sync)
       alive.current = false
       ws.current?.close()
       closeMic()
@@ -743,10 +752,10 @@ function App() {
           {modal === 'name' && (
             <>
               <h2>كيف ننطق اسمك؟</h2>
-              <p>التصحيح يبقى على جهازك. للاسم غير المسجّل نستخدم الصوت العربي المحلي إن توفّر.</p>
+              <p>اختر تهجئة اسمك. النطق بصوت بسّام فقط، وإذا ما عندنا تسجيل لاسمك بنرحّب بك بدون اسم.</p>
               <input placeholder={name} value={spelling} maxLength={32} onChange={(e) => H(e.target.value)} />
               <div className="line">
-                <button onClick={() => nameCall(name, spelling, true)}>تجربة النطق</button>
+                <button onClick={() => nameCall(name, spelling, true)}>{callIndex(name,spelling)>=0?'تجربة الاسم':'سماع الترحيب'}</button>
                 <button
                   disabled={!clean(name, 18) || (!!spelling && !validSpelling(spelling))}
                   onClick={() => {
@@ -761,9 +770,9 @@ function App() {
           )}
           {modal === 'audio' && (
             <>
-              <h2>الصوت والعرض</h2>
+              <h2>الصوت والعرض</h2><button disabled={!soundPrefs.voice} onClick={()=>{unlock();line(306,true)}}>اسمع صوت أبو ناصر</button>
               {Object.entries({
-                voice: 'المعلّق',
+                voice: 'المعلّق · بسّام',
                 music: 'الموسيقى',
                 fx: 'المؤثرات',
                 light: 'تقليل الحركة',
