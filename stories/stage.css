@@ -25,3 +25,9 @@
 @media(max-height:540px){.round .bar{position:static}.road3,.phase-ask .speaker{display:none}.phase-ask .main{display:grid;grid-template-columns:1fr 1fr;gap:10px}.phase-ask .main .pair{grid-column:1/-1}}
 .quality-low .nasser *,.quality-low .confetti i,.quality-low .speaker:after,.light *{animation:none!important;transition:none!important}.quality-low .bar{backdrop-filter:none}
 @media(prefers-reduced-motion:reduce){.stage *,.stage *:after,.stage *:before{animation:none!important;transition:none!important}}
+.stage dialog .zoom{background:#0c222b;display:grid;gap:6px;padding-bottom:6px}
+.stage dialog .zoom time{position:static;justify-self:center;display:block;padding:2px 18px;direction:ltr;border-radius:10px;color:#ffe6ad;z-index:1}
+.medal3{display:flex;align-items:center;gap:10px;margin:8px 0;color:#ffde8a;font-weight:700}
+.medal3 svg{animation:pin3 .45s .4s both}
+.nasser{animation:enterNasser .38s ease-out}
+@keyframes enterNasser{from{transform:translateX(14px) rotate(5deg)}}

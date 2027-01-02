@@ -1051,20 +1051,6 @@ function Play({ s, send, M, count, on, toggleMic, alert }: Actions) {
   )
   const board = <Evidence {...{ s, invest, send, display }} />
   const reaction = latest?.status === 'MATCH' ? 3 : latest?.status === 'CONTRADICTION' ? 4 : 6
-  const actor =
-    phase === 'end'
-      ? 10
-      : phase === 'jury'
-        ? 3
-        : phase === 'vote'
-          ? 4
-          : phase === 'defend'
-            ? 8
-            : phase === 'plan' && !suspect
-              ? 7
-              : phase === 'plan'
-                ? 5
-                : cfg.detective
   const details = (
     <details className="brief" open={phase === 'plan' || phase === 'end'}>
       <summary>{c.title} · تفاصيل البلاغ</summary>
@@ -1090,7 +1076,7 @@ function Play({ s, send, M, count, on, toggleMic, alert }: Actions) {
       <p>{c.suspicion.join(' · ')}</p>
     </details>
   )
-  const role = invest?(self.female?'محققة':'محقق'):suspect?(self.female?(side?'المتهمة الثانية':'المتهمة الأولى'):(side?'المتهم الثاني':'المتهم الأول')):'مشاهدة'
+  const role = invest?(self.female?'محققة':'محقق'):suspect?(self.female?(side?'المتهمة الثانية':'المتهمة الأولى'):(side?'المتهم الثاني':'المتهم الأول')):(self.female?'مشاهدة':'مشاهد')
   const total = s.history.length + (phase === 'ask' ? 1 : 0)
   return (
     <main className={'round phase-' + phase}>
@@ -1164,9 +1150,9 @@ function Play({ s, send, M, count, on, toggleMic, alert }: Actions) {
             </div>
           )}
           <div className="speaker">
-            <Actor {...{ actor:phase==='jury'?3:0, phase, reaction, step: s.step }} />
+            <Actor {...{ actor:phase==='jury'?3:phase==='ask'||phase==='reveal'?cfg.detective:0, phase, reaction, step: s.step }} />
             <div>
-              <b className="gold">{phase==='jury'?cast[3]:cast[0]}</b>
+              <b className="gold">{phase==='jury'?cast[3]:phase==='ask'||phase==='reveal'?cast[cfg.detective]:cast[0]}</b>
               <div>
                 {phase === 'plan'
                   ? suspect
@@ -1175,15 +1161,15 @@ function Play({ s, send, M, count, on, toggleMic, alert }: Actions) {
                       ? self.female?'اقرئي البلاغ ورشّحي سؤال الفخ.':'اقرأ البلاغ ورشّح سؤال الفخ.'
                       : 'مرحلة تجهيز الدفاع.'
                   : phase === 'ask'
-                    ? 'ركزوا معي. كل واحد يجاوب لحاله.'
+                    ? cfg.mode===6?(pair[0]?.female?'ركّزي في السؤال وجاوبي على مهلك.':'ركّز في السؤال وجاوب على مهلك.'):'ركّزوا معي، كل شخص يجاوب لحاله.'
                     : phase === 'reveal'
                       ? reaction === 4
                         ? 'وقف وقف، هنا عندنا سالفة!'
                         : reaction === 3
-                          ? 'ما شاء الله، حافظينها زين!'
+                          ? cfg.mode===6?'الرواية متّسقة إلى الآن.':'ما شاء الله، حافظينها زين!'
                           : 'نتركها للمناقشة.'
                       : phase === 'defend'
-                        ? 'وش تفسيركم؟ نسمع من الطرفين.'
+                        ? cfg.mode===6?'نسمع الدفاع قبل الحكم.':'وش تفسيركم؟ نسمع من الطرفين.'
                         : phase === 'vote'
                           ? 'الحين دوركم، وش حكمكم؟'
                           : phase === 'jury'

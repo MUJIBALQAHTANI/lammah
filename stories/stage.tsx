@@ -91,10 +91,11 @@ export function Podium({s,person,send}:any){
  return <section key={r.id} className="grade3" style={{animationDelay:(Math.min(i,4)*80)+'ms'}}>
  <div className="row"><Portrait n={p.pic}/><b>{list.findIndex((v:any)=>v.points===r.points)+1} · {p.name}<br/><small>{genderRole(r.role,p.female)}　{r.points} نقطة</small></b><strong>{a?.value==null?'غير مقيم':<bdi>{a.value.toFixed(1)} / 10</bdi>}</strong></div>
  {a&&<><progress value={a.value??0} max="10"/><small>السابق {a.previous??'—'}　التغيّر <bdi>{a.change>0?'+':''}{a.change??'—'}</bdi>　المتوسط {a.avg??'—'}　الأفضل {a.best??'—'}</small>
- <p>{a.why} · {a.comment}</p>{a.fresh.map((x:string)=><strong className="honor3" key={x}>{x}</strong>)}</>}
+ {a.won&&<div className="medal3"><svg width="32" height="40" viewBox="0 0 40 50" aria-hidden="true"><path fill="#198b83" stroke="#b7f6d5" d="M9 24L5 49L20 41L35 49L31 24Z"/><circle cx="20" cy="18" r="16" fill="#ad6124" stroke="#ffdf87" strokeWidth="3"/><path fill="#ffedaf" d="m20 6 3.6 7 8 1-5.8 6 1.2 8-7-4-7 4 1.2-8-5.8-6 8-1Z"/></svg>وسام التحقيق · {s.team?'نجاح الثنائي':list[1]?.points===r.points?'صدارة مشتركة':'صدارة الجولة'}</div>}
+ <p>{a.why} · {p.female?a.comment.replace('تستاهل','تستاهلين'):a.comment}</p>{a.fresh.map((x:string)=><strong className="honor3" key={x}>{x==='نكبة خويه'||x==='نكبة خويتها'?'نكبة '+(person(s.pair.find((id:string)=>id!==p.id))?.female?(p.female?'خويّتها':'خويّته'):(p.female?'خويها':'خويه')):x}</strong>)}</>}
  </section>})}</div>
  <details className="explain3"><summary>كيف كشفكم أبو ناصر؟</summary>
- {s.reasoning?.map((h:any,i:number)=><div key={i}><b>{i+1} · {h.text}</b><p>{h.why} · {s.history[i].answers.map((x:string,k:number)=>x==='أنا'?person(s.pair[k]).name:x==='شريكي'?person(s.pair[1-k]).name:x||'انتهى الوقت').join(' / ')}</p>
+ {s.reasoning?.map((h:any,i:number)=><div key={i}><b>{i+1} · {h.text}</b><p>{h.why} · {s.history[i].answers.map((x:string,k:number)=>x==='أنا'?person(s.pair[k]).name:x==='شريكي'?person(s.pair[1-k])?.name:x||'انتهى الوقت').join(' / ')}</p>
  {h.links.map((f:any,k:number)=><p key={k}>{s.history.find((v:any)=>v.q.id===f.ref)?.q.text} ← {f.text}</p>)}{h.proof&&<small>{h.proof}</small>}</div>)}</details>
  <Wheel {...{s,person,send}}/></>
 }
