@@ -40,23 +40,28 @@ let ctx: AudioContext | undefined,
   serial = 0,
   track = -1,
   publicAudio = true
+let leaving=false,loader=new AbortController(),deferredPlan:any
+if(typeof window!=='undefined'){
+ window.addEventListener('pagehide',()=>{leaving=true;loader.abort();stop();deferredPlan=undefined})
+ window.addEventListener('pageshow',()=>{if(leaving){leaving=false;loader=new AbortController()}})
+}
 const media = new Map<string, Promise<AudioBuffer | undefined>>()
 export const errors = new Set<string>()
 function load(name: string) {
-  if (!ctx) return
+  if (!ctx||leaving) return
   const url = localAudio(name)
   if (!media.has(url))
     media.set(
       url,
-      fetch(url, { cache: 'force-cache' })
+      fetch(url, { cache: 'force-cache',signal:loader.signal })
         .then((r) => {
           if (!r.ok) throw Error()
           return r.arrayBuffer()
         })
         .then((b) => ctx!.decodeAudioData(b))
-        .catch(() => {
+        .catch((error) => {
           media.delete(url)
-          errors.add(url)
+          if(!leaving&&error?.name!=='AbortError')errors.add(url)
           return undefined
         }),
     )
@@ -72,6 +77,7 @@ export function unlock() {
     for (const f of ['f0', 'b0', 'f3', 'f6', 'm0']) void load(f)
   }
   void ctx.resume()
+  if(deferredPlan)direct(deferredPlan)
 
 }
 function duck(v: boolean) {
@@ -190,7 +196,20 @@ export function screenSound(enabled: boolean) {
     loop = undefined
   }
 }
+let generation=0
 export function direct(s: any) {
+  const ticket=++generation
+  deferredPlan=undefined
+  if(s?.phase==='plan'){
+    stop()
+    if(!ctx){deferredPlan=s;return}
+    // Give WebKit navigation a chance to cancel this step before prefetching case clips.
+    window.setTimeout(()=>{if(ticket===generation&&!leaving)playPhase(s)},550)
+    return
+  }
+  playPhase(s)
+}
+function playPhase(s:any){
   if (!s) {
     stop()
     screenSound(true)
@@ -217,11 +236,11 @@ export function direct(s: any) {
     music(2)
     fx(1)
     const intro=227+s.case.id
-    if(s.case.id>=1&&s.case.id<=30)void load('b'+intro)
+    if(publicAudio&&soundPrefs.voice&&s.case.id>=1&&s.case.id<=30)void load('b'+intro)
     line(s.cfg.mode===6&&!s.members.find((p:any)=>p.id===s.pair[0])?.female?17:s.cfg.mode===7?316:3,false,()=>{
       if(s.case.id>=1&&s.case.id<=30)void line(intro)
     })
-    for(const i of [4,1,2,7,9]) void load('b'+i)
+    if(publicAudio&&soundPrefs.voice)for(const i of [4,1,2,7,9]) void load('b'+i)
     void load('m4')
     setTimeout(()=>{if(track===2)music(3)},3500)
   }

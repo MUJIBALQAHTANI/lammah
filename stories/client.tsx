@@ -120,41 +120,6 @@ function Actor({
   reaction: number
   step: number
 }) {
-  const [face, F] = useState(0)
-  useEffect(() => {
-    if (actor !== 0 || soundPrefs.light || matchMedia('(prefers-reduced-motion: reduce)').matches) return
-    // Distinct illustrated cels. No image warping.
-    const timeline =
-      phase === 'ask'
-        ? [
-            [1100, 0],
-            [2230, 7],
-            [2370, 1],
-            [5200, 6],
-            [6350, 1],
-          ]
-        : reaction === 4
-          ? [
-              [120, 1],
-              [840, 4],
-              [2370, 2],
-              [2940, 1],
-            ]
-          : reaction === 3
-            ? [
-                [100, 1],
-                [880, 3],
-                [2570, 5],
-                [4100, 0],
-              ]
-            : [
-                [160, 1],
-                [800, 6],
-                [2700, 8],
-              ]
-    const timers = timeline.map(([t, id]) => setTimeout(() => F(id), t))
-    return () => timers.forEach(clearTimeout)
-  }, [step, actor, phase, reaction])
   return actor === 0 ? (
     soundPrefs.light?<Art kind="faces" n={phase === 'reveal'?reaction:1}/>:<Director {...{phase,reaction,step}}/>
   ) : (
@@ -267,7 +232,7 @@ function Archive({ name }: { name: string }) {
         {rows.length} جولة · {bn.filter((b) => b.n >= b.target).length} شارة · محفوظ على هذا الجهاز
       </p>
       <p className="gold">
-        رتبتك · {levels[rank(rows)]}　·　أفضل نتيجة {Math.max(0, ...rows.map((h: any) => h.points))}
+        إطار النقاط · {levels[rank(rows)]}　·　أفضل نتيجة {Math.max(0, ...rows.map((h: any) => h.points))}
       </p>
       <Profile data={JSON.parse(localStorage[archiveKey(name)+':stats']||'null')} female={localStorage.storyGender==='f'}/>
       <small>ملف ضيف مرتبط بهذا المتصفح. بعد مسح بياناته أو تغيير الجهاز ما نضمن استرجاعه.</small>
@@ -725,7 +690,7 @@ function App() {
               </button>
               <button onClick={() => M('how')}>كيف نلعب؟</button>
             </div>
-            <small>٢ – ١٢ لاعبًا　 ·　 حوالي ٥ – ٨ دقائق</small>
+            <small>٢ – ١٢ لاعبًا　 ·　 ٣ أو ٥ أو ٨ دقائق</small>
           </section>
         </main>
       ) : (
