@@ -38,8 +38,8 @@ export const cast = [
 ]
 export const verdicts = ['بريئان', 'مذنبان', 'الأول فقط', 'الثاني فقط']
 export const verdict = (v: number, names: string[]) =>
-  names.length===1 ? (v===0?'بريء':v===1?'مسؤول':'بدون حكم') :
-  ['براءة الاثنين', 'مسؤولية الاثنين', 'المسؤول ' + names[0] + ' وحده', 'المسؤول ' + names[1] + ' وحده'][v] ??
+  names.length===1 ? (v===0?'براءة':v===1?'إدانة':'بدون حكم') :
+  ['براءة الاثنين', 'مسؤولية الاثنين', 'مسؤولية ' + names[0] + ' فقط', 'مسؤولية ' + names[1] + ' فقط'][v] ??
   'لا أغلبية'
 export const results = {
   EXPLAINED_CONTRADICTION:'اختلاف له تفسير',
@@ -119,6 +119,7 @@ export const phases: Record<string, string> = {
   end: 'فتح الملف',
 }
 export const settings = {
+  minutes: 5,
   mode: 0,
   level:1,
   count: 10,
@@ -133,6 +134,18 @@ export const settings = {
   rounds: 3,
 }
 export function rules(o: typeof settings) {
+ const c=custom(o)
+ if(!o.minutes)return {...c,reveal:c.mode===1?5:7}
+ const total=o.minutes*60,short=o.minutes===3,long=o.minutes===8
+ const reveal=short?3:long?7:5
+ const vote=c.mode===7?0:short?14:long?36:25
+ const defend=short?18:long?68:38
+ const count=short&&c.mode!==1?Math.min(c.count,9):c.count
+ const plan=Math.min(Math.floor(total*.3),total-5-vote-defend-count*(8+reveal))
+ const seconds=Math.floor((total-5-plan-vote-defend)/count)-reveal
+ return {...c,count,plan,seconds,reveal,vote,defend:total-5-plan-vote-count*(seconds+reveal)}
+}
+function custom(o: typeof settings) {
   if(o.mode===6)return {...o,rounds:o.rounds===2?2:4,plan:Math.min(60,o.plan)}
   if(o.mode===8)return {...o,rounds:o.rounds===6?6:3}
   if(o.mode===7)return {...o,detective:0,plan:Math.max(60,Math.min(o.plan,90)),seconds:[15,13,12,10,8][o.level],count:[8,9,10,11,12][o.level]}

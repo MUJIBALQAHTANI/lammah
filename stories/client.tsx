@@ -20,9 +20,12 @@ import { getReading, storeReading, validSpelling } from '../genius/names'
 import { Portrait, portraits } from '../app/Portrait'
 import { playable,registry,levels as difficulty, clean, cast, categories, modes, phases, results, unknown, verdict, type Q } from './core'
 import './style.css'
+import {Director,Consent,Profile,Podium,genderRole} from './stage'
+import {tier} from './titles'
+import './stage.css'
 declare const API: string
 type State = any
-type Player = {
+type Player = {female:boolean
   id: string
   name: string
   pic: number
@@ -36,7 +39,7 @@ type Player = {
 const url = new URL(location.href),
   share = (code: string) => location.origin + location.pathname + '?room=' + code
 const rehearsal = 0
-const sessionKey = (code: string) => 'stories:' + rehearsal + ':' + code
+const sessionKey = (code: string) => 'stories3:' + rehearsal + ':' + code
 function recovery(code: string) {
   try {
     const d = JSON.parse(localStorage[sessionKey(code)] || 'null')
@@ -153,7 +156,7 @@ function Actor({
     return () => timers.forEach(clearTimeout)
   }, [step, actor, phase, reaction])
   return actor === 0 ? (
-    <Art kind="faces" n={soundPrefs.light ? (phase === 'reveal' ? reaction : 1) : face} />
+    soundPrefs.light?<Art kind="faces" n={phase === 'reveal'?reaction:1}/>:<Director {...{phase,reaction,step}}/>
   ) : (
     <Art n={actor} kind={phase === 'ask' ? 'profile' : 'cast'} />
   )
@@ -240,6 +243,8 @@ const how = (
       <li>ثلاثة؟ اختاروا «المحقق الوحيد» وتبادلوا الدور في ثلاث جولات أو جرّبوا التحقيق السريع.</li>
       <li>في المسار الجماعي يدخل اثنان في غرفة سرّية. البريء يتذكّر اللي شافه، والمذنب يحاول يقنع المجلس بحجّته. ممكن واحد فقط مسؤول.</li>
       <li>الباقون يرشحون سؤال فخ ويتوقعون الحكم. كل متهم يجاوب لحاله، وبعدها نقلب البطاقتين معًا.</li>
+      <li>احفظ تفاصيل معاينة العصر. أبو ناصر يقدر يرجع لإجابتك بعد عدة أسئلة، وقد يظهر محضر يختبر دقّة روايتك.</li>
+      <li>أحكام المجلس اختيارية. لازم كل لاعب يوافق، وإذا ما ودّك تقدر تسحب موافقتك، تستبدل الحكم مرة أو تتخطاه من دون خسارة نقاط.</li>
       <li>افحص الأساور مع قراءات المكان والوقت. التطابق ما يثبت البراءة، وانتهاء الوقت ما يدين أحد.</li>
       <li>اطلب تفسيرًا، ثم صوّت سرًّا. بعد حكم المجلس نكشف الحقيقة ونحسب النقاط.</li>
     </ol>
@@ -264,6 +269,8 @@ function Archive({ name }: { name: string }) {
       <p className="gold">
         رتبتك · {levels[rank(rows)]}　·　أفضل نتيجة {Math.max(0, ...rows.map((h: any) => h.points))}
       </p>
+      <Profile data={JSON.parse(localStorage[archiveKey(name)+':stats']||'null')} female={localStorage.storyGender==='f'}/>
+      <small>ملف ضيف مرتبط بهذا المتصفح. بعد مسح بياناته أو تغيير الجهاز ما نضمن استرجاعه.</small>
       <p>تحدّي هذا الأسبوع · {Math.min(week, 3)} من ٣ قضايا مختلفة خلال آخر ٧ أيام</p>
       <progress max="3" value={week} />
       {rows.slice(0, 12).map((h: any) => (
@@ -286,7 +293,9 @@ function Archive({ name }: { name: string }) {
     </>
   )
 }
-const personal = (name: string) => JSON.parse(localStorage['investigator:' + name] || '[]')
+const guestKey=(name:string)=>'s3-key-'+name.trim()
+const archiveKey=(name:string)=>'s3-record-'+(localStorage[guestKey(name)]||'pending-'+name.trim())
+const personal = (name: string) => JSON.parse(localStorage[archiveKey(name)] || localStorage['investigator:' + name] || '[]')
 function remember(s: State) {
   const result = s.final.results.find((x: any) => x.id === s.id)
   if (!result) return
@@ -301,11 +310,11 @@ function remember(s: State) {
     file: s.case.id,
     points: result.points,
     role: result.role,
-    top: result.points > 0 && result.points === s.final.results[0].points,
+    top: result.rating?.won??(result.points > 0 && result.points === s.final.results[0].points),
     correct: s.vote === s.final.truth,
     first: s.id === s.first,
   })
-  localStorage['investigator:' + name] = JSON.stringify(rows)
+  localStorage[archiveKey(name)] = JSON.stringify(rows)
   return badges(rows)
     .filter((b, i) => b.n >= b.target && before[i].n < b.target)
     .map((b) => b.name)
@@ -317,6 +326,7 @@ function App() {
       localStorage.storyName || localStorage.genName || localStorage.wormName || localStorage.viewerName || '',
     ),
     [code, C] = useState(url.searchParams.get('room') || ''),
+    [female,G]=useState(localStorage.storyGender==='f'),
     [pic, P] = useState(() =>
       Math.min(15, Math.max(0, Number(localStorage.lammaAvatar ?? Math.floor(Math.random() * 12)) || 0)),
     ),
@@ -374,13 +384,14 @@ function App() {
   function connect(data: any) {
     if (ws.current) ws.current.close()
     J(true)
-    const socket = (ws.current = new WebSocket(API.replace(/^http/, 'ws') + (API.startsWith('https:')?'/ws?stories=2':'/ws')))
+    const socket = (ws.current = new WebSocket(API.replace(/^http/, 'ws') + (API.startsWith('https:')?'/ws?stories=3':'/ws')))
     socket.onopen = () => socket.send(JSON.stringify({ path: 'stories', body: { op: 'join', ...data } }))
     socket.onmessage = (e) => {
       if (socket !== ws.current) return
       const s = JSON.parse(e.data).stories
       if (!s) return
       if (s.joined) {
+        if(s.guest&&data.name&&!data.tv)localStorage[guestKey(data.name)]=s.guest
         sessionStorage[sessionKey(s.joined)] = s.token
         if (!rehearsal && !data.tv)
           localStorage[sessionKey(s.joined)] = JSON.stringify({ token: s.token, until: Date.now() + 1800000 })
@@ -416,6 +427,8 @@ function App() {
         return
       }
       if (!s.phase) return
+      const owner=s.members.find((p:Player)=>p.id===s.id)
+      if(owner&&s.progress&&!rehearsal)localStorage[archiveKey(owner.name)+':stats']=JSON.stringify(s.progress)
       const prev = current.current
       current.current = s
       lastUpdate.current=performance.now()
@@ -493,7 +506,7 @@ function App() {
       localStorage.storyName = n
       localStorage.lammaAvatar = String(pic)
     }
-    connect({ name: n, pic, code: key, newRoom: create, watch, tv })
+    connect({ name: n, pic,female,guest:localStorage[guestKey(n)],testRoom:url.searchParams.get('check')==='1',code: key, newRoom: create, watch, tv })
   }
   function leave() {
     if (ws.current?.readyState === 1) send('bye')
@@ -524,6 +537,7 @@ function App() {
     const s = current.current,
       id = s.pair.find((id: string) => id !== s.id)
     const chan = (mic.current = new Whisper((x) => send('signal', x, { to: id })))
+    chan.a.muted=!soundPrefs.chat
     V(true)
     chan.start().catch(() => {
       closeMic()
@@ -584,7 +598,7 @@ function App() {
   return (
     <div
       className={[
-        'stage',
+        'stage quality-'+soundPrefs.quality,
         soundPrefs.light ? 'light' : '',
         s?.members.find((x: Player) => x.id === s.id)?.tv ? 'tv' : '',
       ].join(' ')}
@@ -634,7 +648,7 @@ function App() {
           </div>
           <section className="desk">
             <Title />
-            <p className="tag">نسخة تجريبية · واجه خويّك أو اتفقوا معًا ضد أبو ناصر.</p>
+            <p className="tag">ملفّات جديدة · أبو ناصر يتذكّر كلامكم!</p>
             <div className="profile">
               <button onClick={() => M('profile')} aria-label="تغيير الشخصية">
                 <Portrait n={pic} />
@@ -663,6 +677,7 @@ function App() {
                 <I g="audio" />
               </button>
             </div>
+            <div className="identity3" role="group" aria-label="صيغة المخاطبة"><span>طريقة المخاطبة</span>{['ذكر','أنثى'].map((x,i)=><button key={x} aria-pressed={female===!!i} onClick={()=>{G(!!i);localStorage.storyGender=i?'f':'m'}}>{x}</button>)}</div>
             {code && recovery(code) && (
               <button
                 className="full"
@@ -772,7 +787,7 @@ function App() {
             <>
               <h2>الصوت والعرض</h2><button disabled={!soundPrefs.voice} onClick={()=>{unlock();line(306,true)}}>اسمع صوت أبو ناصر</button>
               {Object.entries({
-                voice: 'المعلّق · بسّام',
+                voice: 'أبو ناصر',characters:'تعليقات التطابق والاختلاف',chat:'صوت اللاعبين',
                 music: 'الموسيقى',
                 fx: 'المؤثرات',
                 light: 'تقليل الحركة',
@@ -783,6 +798,7 @@ function App() {
                   aria-pressed={soundPrefs[k]}
                   onClick={() => {
                     config(k)
+                    if(k==='chat'&&mic.current)mic.current.a.muted=!soundPrefs.chat
                     D(rev + 1)
                     if (k === 'fx') fx(6, true)
                   }}
@@ -790,6 +806,7 @@ function App() {
                   {v} · {soundPrefs[k] ? 'مفعّل' : 'متوقف'}
                 </button>
               ))}
+              <label>جودة الحركة<select value={soundPrefs.quality} onChange={e=>{soundPrefs.quality=e.target.value;localStorage.storiesMixer=JSON.stringify(soundPrefs);D(rev+1)}}><option value="low">منخفضة</option><option value="medium">متوسطة</option><option value="high">عالية</option></select></label>
               <p>في وضع المجلس يخرج الصوت العام من التلفزيون أو جهاز صاحب الغرفة فقط.</p>
             </>
           )}
@@ -857,7 +874,7 @@ function Play({ s, send, M, count, on, toggleMic, alert }: Actions) {
       <Portrait n={p.pic} />
       <b>
         {p.name}
-        {s.id === p.id ? ' · أنت · ' + levels[grade] : ''}
+        {s.id===p.id?(p.female?' · أنتِ · ':' · أنت · ')+tier(s.progress?.xp||0,p.female).title:''}
       </b>
       <small>
         {!p.online ? 'منقطع' : p.ready ? 'جاهز' : 'ينتظر'}
@@ -888,7 +905,7 @@ function Play({ s, send, M, count, on, toggleMic, alert }: Actions) {
         <section className="panel">
           <div className="row">
             <div>
-              <small className="gold">غرفة الانتظار · تجريبي V2</small>
+              <small className="gold">غرفة الانتظار · V3</small>
               <h2>مجلس التحقيق</h2>
             </div>
             <button className="primary" onClick={() => M('qr')}>
@@ -912,6 +929,7 @@ function Play({ s, send, M, count, on, toggleMic, alert }: Actions) {
               </button>
             ))}
           </div>
+          <Consent {...{s,self,host,send}}/>
           {!self.watch && (
             <div className="line">
               <button className={self.ready ? '' : 'primary'} onClick={() => send('ready', !self.ready)}>
@@ -943,7 +961,9 @@ function Play({ s, send, M, count, on, toggleMic, alert }: Actions) {
           )}
         </section>
         <section className="panel">
-          <h3>اختاروا المحقق</h3>
+          <label>مدة الجولة<select value={cfg.minutes} aria-label="مدة الجولة" disabled={!host} onChange={e=>config('minutes',+e.target.value)}><option value={3}>خاطفة · ٣ دقائق</option><option value={5}>عادية · ٥ دقائق</option><option value={8}>مطوّلة · ٨ دقائق</option><option value={0}>تخصيص يدوي</option></select></label>
+          <small>حتى {cfg.plan} ث للقراءة والاتفاق · {cfg.seconds} ث للسؤال · {cfg.defend} ث للدفاع. تنتهي المراحل مبكرًا عند الإجابة.</small>
+          <h3>اختاروا المحقق المساعد</h3>
           <div className="detectives">
             {chars.map((n, i) => (
               <button
@@ -1009,14 +1029,14 @@ function Play({ s, send, M, count, on, toggleMic, alert }: Actions) {
           </p>
           {cfg.mode===6&&controls('عدد الجولات','rounds',[2,4])}
           {cfg.mode===8&&controls('عدد الجولات','rounds',[3,6])}
-          {cfg.mode===7&&<label>مستوى أبو ناصر<select disabled={!host} value={cfg.level} onChange={e=>config('level',+e.target.value)}>{difficulty.map((l,i)=><option value={i} key={i}>{l} · {60+i*10}٪</option>)}</select></label>}
+          {cfg.mode===7&&<label>مستوى أبو ناصر<select aria-label="مستوى أبو ناصر" disabled={!host} value={cfg.level} onChange={e=>config('level',+e.target.value)}>{difficulty.map((l,i)=><option value={i} key={i}>{l} · {60+i*10}٪</option>)}</select></label>}
           {cfg.mode === 5 && controls('الجولات', 'rounds', [2, 3, 4, 5, 6, 7, 8])}
           <button className="full" disabled={!host} onClick={() => config('local', !cfg.local)}>
             {cfg.local ? 'حضوري · صوت عام واحد' : 'عن بُعد · صوت لكل جهاز'}
           </button>
           <details>
             <summary>الوقت والذاكرة　·　{cfg.count} أسئلة</summary>
-            {![1,7].includes(cfg.mode) && (
+            {!cfg.minutes&&![1,7].includes(cfg.mode) && (
               <div className="split">
                 {controls('الاتفاق بالثواني', 'plan', cfg.mode===6?[45,60]:[45,60,90,120])}
                 {cfg.mode !== 3 && controls('عدد الأسئلة', 'count', [8, 9, 10, 11, 12])}
@@ -1105,16 +1125,11 @@ function Play({ s, send, M, count, on, toggleMic, alert }: Actions) {
       <p>{c.suspicion.join(' · ')}</p>
     </details>
   )
-  const role = invest
-    ? s.jury.length < 5
-      ? 'محقق ومحلف'
-      : ['كبير المحققين', 'خبير الأدلة', 'مقرر الشهود', 'محلف'][Math.min(3, s.jury.indexOf(s.id))]
-    : suspect
-      ? 'متهم'
-      : 'مشاهد'
+  const role = invest?(self.female?'محققة':'محقق'):suspect?(self.female?(side?'المتهمة الثانية':'المتهمة الأولى'):(side?'المتهم الثاني':'المتهم الأول')):'مشاهدة'
   const total = s.history.length + (phase === 'ask' ? 1 : 0)
   return (
     <main className={'round phase-' + phase}>
+      <div className="road3">{['القضية','الاتفاق','التحقيق','المواجهة','الحكم','التتويج',...(s.court?.ok?['الأحكام']:[])].map((x,i)=><span className={i===({plan:1,ask:2,reveal:2,defend:3,vote:4,jury:4,end:s.court?.trial?6:5} as any)[phase]?'now':''} key={i}>{x}</span>)}</div>
       <div className="bar">
         <div>
           <small>
@@ -1136,6 +1151,7 @@ function Play({ s, send, M, count, on, toggleMic, alert }: Actions) {
         )}
       </div>
       {watcher}
+      {s.court?.ok&&s.court?.mine&&<button className="withdraw3" onClick={()=>send('withdraw')}>سحب موافقتي على الأحكام</button>}
       {['ask', 'reveal', 'defend', 'end'].includes(phase) && (
         <div className="progress" aria-label="سجل الإجابات">
           {Array.from({ length: cfg.count }, (_, i) => (
@@ -1183,16 +1199,16 @@ function Play({ s, send, M, count, on, toggleMic, alert }: Actions) {
             </div>
           )}
           <div className="speaker">
-            <Actor {...{ actor, phase, reaction, step: s.step }} />
+            <Actor {...{ actor:phase==='jury'?3:0, phase, reaction, step: s.step }} />
             <div>
-              <b className="gold">{cast[actor]}</b>
+              <b className="gold">{phase==='jury'?cast[3]:cast[0]}</b>
               <div>
                 {phase === 'plan'
                   ? suspect
-                    ? 'راجع دورك قبل الاتفاق. لا تورّي أحد شاشتك.'
+                    ? self.female?'راجعي دورك وخلي شاشتك سرّية.':'راجع دورك وخلّ شاشتك سرّية.'
                     : invest
-                      ? 'اقرأ البلاغ ورشّح سؤال الفخ.'
-                      : 'المتهمان يتفقان الآن.'
+                      ? self.female?'اقرئي البلاغ ورشّحي سؤال الفخ.':'اقرأ البلاغ ورشّح سؤال الفخ.'
+                      : 'مرحلة تجهيز الدفاع.'
                   : phase === 'ask'
                     ? 'ركزوا معي. كل واحد يجاوب لحاله.'
                     : phase === 'reveal'
@@ -1217,7 +1233,7 @@ function Play({ s, send, M, count, on, toggleMic, alert }: Actions) {
                 <Portrait n={p.pic} />
                 <div>
                   <small>
-                    {i ? 'الثاني' : 'الأول'}
+                    {p.female?(i?'الثانية':'الأولى'):(i?'الثاني':'الأول')}
                     {!p.online ? ' · منقطع' : ''}
                   </small>
                   <b>{p.name}</b>
@@ -1230,7 +1246,7 @@ function Play({ s, send, M, count, on, toggleMic, alert }: Actions) {
             <>
               <div className="paper">
                 <span className="stamp">لك وحدك</span><p>{c.title} · {c.story}</p>
-                <h2>{s.part.g ? 'أنت مسؤول' : 'أنت بريء'}</h2>
+                <h2>{self.female?'أنتِ ':'أنت '}{genderRole(s.part.g?'مسؤول':'بريء',self.female)}</h2>
                 <p>{s.part.personal}</p>
                 <p>{s.part.private}</p>
                 <b>{s.part.advice}</b>
@@ -1274,6 +1290,7 @@ function Play({ s, send, M, count, on, toggleMic, alert }: Actions) {
                   }
                 </p>
               )}
+              <div className="specialty3"><b>{role} · {s.specialty}</b><p>ترشيح أبو ناصر · {s.choices[(s.jury.indexOf(s.id)*3)%s.choices.length]?.text}</p></div>
               <h3>توقّعك الأول</h3>
               {voteButtons('predict', s.initial !== undefined)}
               <Entry limit={140} label="دفتر الشك الخاص" send={x=>send('memo',x)} />
@@ -1300,7 +1317,7 @@ function Play({ s, send, M, count, on, toggleMic, alert }: Actions) {
           {phase === 'ask' && (
             <>
               <div className="paper">
-                <small>{s.q.tag}</small>
+                <small>{s.q.tag}{s.cfg.mode===7&&s.cfg.level===0?' · راجعوا تفاصيل المعاينة بهدوء':''}</small>
                 <h2>{s.q.text}</h2>
               </div>
               {suspect ? (
@@ -1329,6 +1346,8 @@ function Play({ s, send, M, count, on, toggleMic, alert }: Actions) {
                 ))}
               </div>
               <div className={'result '+latest.status}>{status(latest.status)}</div>
+              {s.insight?.length>0&&<p className="insight3">{s.insight[0]}</p>}
+              {latest.status==='UNKNOWN'&&<small>انتهى الوقت أو المعلومة ناقصة. ما نعدّها تناقض.</small>}
             </>
           )}
           {s.flash && (
@@ -1384,7 +1403,7 @@ function Play({ s, send, M, count, on, toggleMic, alert }: Actions) {
               {phase === 'end' && (
                 <>
                   {s.team&&<div className="teamResult"><h2>{s.team.won?'غلبتوا أبو ناصر!':'فرصة ثانية؟'}</h2><p>التطابق {s.team.rate}٪ · المطلوب {s.team.goal}٪ · {s.team.valid} أسئلة قابلة للمقارنة</p>
-                  {s.team.impossible?'سجلّ الموقع ينقض الرواية':!s.team.enough?'عدد الإجابات غير كافٍ للتقييم':Array.from({length:s.team.stars},(_,i)=><I g="star" key={i}/>)}</div>}
+                  {s.team.impossible?'فيه تعارض مع الدليل أو مع إفادة سابقة':!s.team.enough?'عدد الإجابات غير كافٍ للتقييم':Array.from({length:s.team.stars},(_,i)=><I g="star" key={i}/>)}</div>}
                   <div className="truth">
                     <h2>الحقيقة · {verdict(s.final.truth, names)}</h2>
                     {s.why.map((t: string, i: number) => (
@@ -1407,12 +1426,13 @@ function Play({ s, send, M, count, on, toggleMic, alert }: Actions) {
                         .join(' و ')}
                     </div>
                   )}
+                  <Podium {...{s,send,person}}/>
                   <h3>نقاط الجولة · مجموع المجلس</h3>
                   {s.final.results.map((p: any) => (
                     <div className="score" key={p.id}>
                       <Portrait n={person(p.id).pic} />
                       {person(p.id).name}
-                      <small>{p.role}</small>
+                      <small>{genderRole(p.role,person(p.id).female)}</small>
                       <b>
                         +{p.points}　·　{person(p.id).total}
                       </b>
@@ -1574,7 +1594,7 @@ function Evidence({ s, invest, send, display }: any) {
   return (
     <>
       <h3>
-        سبورة الأدلة　<small>{s.clues.length} / ٨</small>
+        سبورة الأدلة　<small>{s.clues.length} قرائن</small>
       </h3>
       {invest && ['ask', 'reveal', 'defend'].includes(s.phase) && s.pinned === undefined && (
         <small>ثبّت أقوى قرينة واحدة فقط. دقّق في وقت القراءة.</small>
@@ -1767,14 +1787,15 @@ function Share({ s, names, alert }: any) {
       s.team?'تطابق '+s.team.rate+'٪':s.cfg.mode===6?'تناقضات · '+contra:'تطابق ' + Math.round((ok * 100) / Math.max(1,answers.filter((h:any)=>['CONTRADICTION','MATCH','PARTIAL_MATCH'].includes(h.status)).length)) + '٪　·　' + contra + ' تناقضات',
       s.team?'تحدي أبو ناصر · '+s.team.rate+'٪':'حكم المجلس · ' + verdict(s.decision, names),
       'الحقيقة · ' + verdict(s.final.truth, names),
-      'ألعاب لمّة',
+      'الصدارة · '+s.final.results.filter((x:any)=>x.points===s.final.results[0].points).map((x:any)=>s.members.find((p:any)=>p.id===x.id)?.name+' ('+x.role+')').join('، '),
+      (s.final.results[0].rating?.fresh[0]||'ألعاب لمّة')+' · mujibalqahtani.github.io/lammah/stories/',
     ].forEach((t, i) => {
       g.font = i === 0 ? '96px Lalezar' : 'bold 43px Readex'
       g.fillStyle = i === 0 || i === 5 ? '#ffce78' : 'white'
       g.fillText(
         t,
         horizontal ? w * 0.74 : w * 0.5,
-        horizontal ? 260 + i * 108 : size + 34 + (i * (h - size - 104)) / 6,
+        horizontal ? 216 + i * 106 : size + 34 + (i * (h - size - 104)) / 7,
         horizontal ? w * 0.43 : w * 0.87,
       )
     })

@@ -1,8 +1,36 @@
+import {localAudio} from './voice-policy'
 import { lookupName, getReading } from '../genius/names'
 export const asset = '/lammah/stories/'
 export const soundPrefs = JSON.parse(
   localStorage.storiesMixer || '{"voice":true,"music":true,"fx":true,"light":false}',
 )
+soundPrefs.characters??=true
+soundPrefs.chat??=true
+soundPrefs.quality??='medium'
+let frame=0
+function closeMouth(){
+ cancelAnimationFrame(frame)
+ document.documentElement.style.setProperty('--opening','0')
+}
+function animateMouth(buffer:AudioBuffer,k:number){
+ if(soundPrefs.light||matchMedia('(prefers-reduced-motion: reduce)').matches||!ctx)return
+ const pcm=buffer.getChannelData(0),when=ctx.currentTime,hz=soundPrefs.quality==='low'?20:30
+ const size=Math.floor(buffer.sampleRate/hz),curve:number[]=[]
+ for(let i=0;i<pcm.length;i+=size){
+  let energy=0
+  for(let j=i;j<Math.min(i+size,pcm.length);j+=4)energy+=pcm[j]*pcm[j]
+  const rms=Math.sqrt(4*energy/size)
+  curve.push(rms<.012?0:rms<.04?.3:rms<.085?.65:1)
+ }
+ let prior=-1
+ function step(){
+  if(!ctx||k!==serial||!talk||soundPrefs.light)return closeMouth()
+  const index=Math.floor((ctx.currentTime-when)*hz)
+  if(prior!==index){prior=index;document.documentElement.style.setProperty('--opening',String(curve[index]||0))}
+  frame=requestAnimationFrame(step)
+ }
+ step()
+}
 let lastMatch = -1,
   lastDifference = -1
 let ctx: AudioContext | undefined,
@@ -16,7 +44,7 @@ const media = new Map<string, Promise<AudioBuffer | undefined>>()
 export const errors = new Set<string>()
 function load(name: string) {
   if (!ctx) return
-  const url = asset + name + '.mp3'
+  const url = localAudio(name)
   if (!media.has(url))
     media.set(
       url,
@@ -50,6 +78,7 @@ function duck(v: boolean) {
   if (ctx) bed.gain.setTargetAtTime(v ? 0.018 : 0.135, ctx.currentTime, 0.07)
 }
 function stop() {
+  closeMouth()
   serial++
   talk?.stop()
   talk = undefined
@@ -59,7 +88,8 @@ function stop() {
 export function config(key: string) {
   soundPrefs[key] = !soundPrefs[key]
   localStorage.storiesMixer = JSON.stringify(soundPrefs)
-  if (!soundPrefs.voice) stop()
+  if (!soundPrefs.voice||key==='characters'&&!soundPrefs.characters) stop()
+  if(key==='light'&&soundPrefs.light)closeMouth()
   if (key === 'music') {
     const t = track
     track = -1
@@ -93,6 +123,7 @@ export async function fx(n: number, privateButton = false) {
 }
 export async function line(name: number, force = false, done?: () => void) {
   if(!recorded.has(name))return
+  if(!soundPrefs.characters&&[1,2,7,12,13,14,15,309,310,311,312,313,314,315].includes(name))return
   if (!ctx || !soundPrefs.voice || (!force && !publicAudio)) return
   stop()
   const k = serial,
@@ -108,12 +139,14 @@ export async function line(name: number, force = false, done?: () => void) {
   duck(true)
   talk.onended = () => {
     if (k === serial) {
+      closeMouth()
       talk = undefined
       duck(false)
       done?.()
     }
   }
   talk.start()
+  animateMouth(b,k)
 }
 const salutations=['معجب','سمو','نايف','ريان','عبدالله','منصور','عبدالرحمن','خالد','فهد','تركي','نورة','سارة',...'ليان|سلمان|فارس|محمد|أحمد|علي|سعود|فيصل|سلطان|عمر|بدر|ماجد|يوسف|عبدالعزيز|حمد|إبراهيم|مشعل|راكان|نواف|زياد|سعد|عبيد|جود|ريم|لين|مها|هيا|الجوهرة|حصة|لجين|رهف|رغد|ريتال|ريماس|العنود|عبير|دانة|غلا|رانيا|لارا|مريم|فاطمة|جنى|ديم|لمى|ملك|أبو راشد|أبو ناصر'.split('|')]
 function normalized(n:string){return n.normalize('NFKC').replace(/[\p{M}ـ ]/gu,'').replace(/[أإآ]/g,'ا').replace(/ه$/,'ة')}
@@ -185,7 +218,7 @@ export function direct(s: any) {
     fx(1)
     const intro=227+s.case.id
     if(s.case.id>=1&&s.case.id<=30)void load('b'+intro)
-    line(s.cfg.mode===6?17:s.cfg.mode===7?316:3,false,()=>{
+    line(s.cfg.mode===6&&!s.members.find((p:any)=>p.id===s.pair[0])?.female?17:s.cfg.mode===7?316:3,false,()=>{
       if(s.case.id>=1&&s.case.id<=30)void line(intro)
     })
     for(const i of [4,1,2,7,9]) void load('b'+i)
@@ -194,8 +227,10 @@ export function direct(s: any) {
   }
   if(phase==='ask'){
     fx(s.q.kind==='open'?5:6)
-    const clip=questionClip(s.cfg.mode,s.q.id,s.case.id)
-    const ask=()=>void line(clip)
+    const firstSpeaker=s.members.find((m:any)=>m.id===s.pair[0])
+    const original=questionClip(s.cfg.mode,s.q.id,s.case.id)
+    const clip=s.q.id.startsWith('card')||s.q.id.startsWith('verify-')||s.q.id.startsWith('custom')||original<0||s.cfg.mode===6&&firstSpeaker?.female?-1:original
+    const ask=()=>clip<0?fx(5):void line(clip)
     if(clip>=0)void load('b'+clip)
     if(!s.history.length&&s.cfg.mode!==6)line(4,false,ask)
     else ask()
@@ -210,13 +245,13 @@ export function direct(s: any) {
         fx(7)
         if(lastMatch<0||n-lastMatch>=3){
           if(s.cfg.mode===6){if(h.q.id==='elapsed')line(13)}
-          else line([2,15,310,311][(lastMatch<0?0:Math.floor(n/3))%4])
+          else line([2,15,310,311][(s.serial+Math.floor(n/3))%4])
           lastMatch=n
         }
       }else if(h.status==='CONTRADICTION'){
         fx(3)
         if(lastDifference<0||n-lastDifference>=2){
-          line(s.cfg.mode===6?12:lastDifference<0?1:[14,312,313][Math.floor(n/2)%3])
+          line(s.cfg.mode===6?12:[1,14,312,313][(s.serial+Math.floor(n/2))%4])
           lastDifference=n
         }
       }
@@ -232,7 +267,9 @@ export function direct(s: any) {
   if(phase==='end'){
     music(9);fx(11)
     if(s.cfg.mode===7)line(!s.team?.enough?317:s.team?.won?10:11)
-    else line(s.serial%2?9:18,false,()=>line((s.cfg.mode===6?19:21)+s.final.truth))
+    else line(s.serial%2?9:18,false,()=>{
+      if(!s.pair.some((id:string)=>s.members.find((m:any)=>m.id===id)?.female))void line((s.cfg.mode===6?19:21)+s.final.truth)
+    })
     setTimeout(()=>{if(track===9)music(10)},6500)
   }
 }

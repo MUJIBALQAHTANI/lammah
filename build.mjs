@@ -1,3 +1,4 @@
+import './stories/check-voice.mjs'
 import {createHash} from 'node:crypto'
 import {build} from 'esbuild'
 import {readFileSync,cpSync,mkdirSync,writeFileSync} from 'node:fs'
