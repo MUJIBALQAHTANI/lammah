@@ -6,7 +6,8 @@ const games=[
  {id:'duel',name:'حجرة ورقة مقص',notes:[392,523,784]},
  {id:'worms',name:'ساحة التنين',notes:[247,370,494,740]},
  {id:'boom',name:'قنبلة الغدر',notes:[196,294,392,784]},
- {id:"genius",name:"سباق العباقرة",notes:[523,659,784,1047]}
+ {id:"genius",name:"سباق العباقرة",notes:[523,659,784,1047]},
+ {id:"stories",name:"وحّدوا أقوالكم",notes:[220,330,277,440]}
 ]
 export default function Gate(){
  const guide=useRef<HTMLDialogElement>(null)
@@ -86,7 +87,7 @@ export default function Gate(){
     }
     window.setTimeout(enter,mute?100:380)
    }}>
-    <div className="gateArt" style={{backgroundImage:'url(/lammah/g/'+(g.id==='genius'?'owl':g.id)+'.webp)'}}/>{g.id==='genius'&&<i className="newG">جديدة</i>}
+    <div className="gateArt" style={{backgroundImage:'url(/lammah/g/'+(g.id==='genius'?'owl':g.id)+'.webp)'}}/>{g.id==='stories'&&<i className="newG">جديدة</i>}
     <div className="gateCaption"><span>{g.name}</span><b aria-hidden="true">◀</b></div>
    </a>)}
   </nav>
@@ -95,6 +96,6 @@ export default function Gate(){
   <h3>حجرة ورقة مقص</h3><p>سجّل اسمك واختر حركة قبل نهاية العشر ثواني. الورقة تغطّي الحجر، والحجر يكسر المقص، والمقص يقص الورقة.</p>
   <h3>ساحة التنين</h3><p>وجّه تنينك نحو الطعام وابتعد عن الحدود وأجسام التنانين. السرعة تستهلك نقاطك. سابق اللاعبين للتاج الذهبي لتكسب ١٠٠ نقطة. إذا انهزم تنين، يقدر الباقون يجمعون نقاطه من الجواهر البنفسجية خلال ٢٠ ثانية. تبدأ كل محاولة من الصفر.</p>
   <BoomHelp home/>
-  <h3>سباق العباقرة</h3><p>ابدأ بدرس مصوّر، أو اختر تحديًا. اسمع واضغط الإجابة وتابع سباقك نحو التاج.</p></dialog><span>✦　 ألعاب معجب 　✦</span></div>
+  <h3>وحّدوا أقوالكم</h3><p>من لاعبين إلى ١٢. تحدّوا أبو ناصر كثنائي، أو واجهوا بعضكم. اتفقوا سرًا، ثم جاوبوا كل واحد لحاله. المحققون يفحصون الأدلة ويصوّتون على المسؤول.</p><h3>سباق العباقرة</h3><p>ابدأ بدرس مصوّر، أو اختر تحديًا. اسمع واضغط الإجابة وتابع سباقك نحو التاج.</p></dialog><span>✦　 ألعاب معجب 　✦</span></div>
  </div>
 }

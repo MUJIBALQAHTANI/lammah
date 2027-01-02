@@ -85,3 +85,17 @@
 .throne{gap:3svh}
 }
 @media(max-height:480px){.throne{gap:1.8svh}.signature{margin:0}.gateLogo img{width:10svh}.gateSound{min-height:36px;height:36px;width:36px}}
+
+.gate-stories{--light:#ffd27c;--aura:#bb532d}
+@media(max-aspect-ratio:119/100){
+.gameGates .gate-stories{grid-column:1/-1;width:100%;aspect-ratio:3.7;border-radius:18px}
+.gate-stories .gateArt{inset:0;aspect-ratio:auto;background-size:61% auto;background-repeat:no-repeat;background-position:left 39%}
+.gameGates .gate-stories .gateCaption{height:100%;background:linear-gradient(90deg,transparent 15%,#120f24 61%);padding:4%;align-items:end}
+.gate-stories .newG{padding:0 3%;top:10%;z-index:1}
+.gameGates .gate:not(.gate-stories){width:min(44vw,25svh,355px)}
+}
+@media(min-aspect-ratio:6/5){
+.throne .gameGates{grid-template-columns:repeat(5,minmax(0,1fr));gap:1.2vw}
+.throne .gameGates .gate{width:min(18.2vw,47svh,355px)}
+.throne .gameGates .gateCaption{font-size:min(2vw,4.8svh,36px)}
+}
